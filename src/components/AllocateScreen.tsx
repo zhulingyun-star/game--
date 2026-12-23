@@ -1,7 +1,8 @@
-import { Button, ScrollView, Text, View } from '@tarojs/components';
+import { ScrollView, Text, View } from '@tarojs/components';
 import { RARITY_META, STAT_META } from '../game/data';
 import { CORE_STAT_KEYS, MAX_STAT_ALLOC } from '../game/engine';
 import { CoreStatKey, Talent, TalentEvolution, TalentSynergy, ViewMode } from '../game/types';
+import '../app.css';
 
 interface AllocateScreenProps {
   selectedTalents: Talent[];
@@ -31,24 +32,30 @@ export function AllocateScreen({
   const isCard = viewMode === 'card';
   const used = CORE_STAT_KEYS.reduce((s, k) => s + allocation[k], 0);
   const remaining = totalPoints - used;
+  const btnFs = isCard ? 'btn-fs-card' : 'btn-fs-full';
 
   return (
-    <View className="screen-root">
+    <View className="screen-root" style={{ backgroundColor: '#000000' }}>
       <ScrollView
         scrollY
         className={`scroll-area ${isCard ? 'scroll-pad-card' : 'scroll-pad-full'}`}
       >
         <View className={`col-stack ${isCard ? 'gap-8' : 'gap-12'}`}>
           <View className="row-between">
-            <Text className={isCard ? 'h1-card' : 'h1-full'}>分配五维属性</Text>
-            <Button
-              plain
-              onClick={onBack}
-              className="util-btn-icon"
-              style={{ color: '#4ade80', fontSize: isCard ? '12px' : '13px' }}
-            >
-              <Text>重选天赋</Text>
-            </Button>
+            <Text className={isCard ? 'h1-card' : 'h1-full'} style={{ color: '#f2fbf5' }}>
+              分配五维属性
+            </Text>
+            <View onClick={onBack} className="util-btn-icon">
+              <Text
+                style={{
+                  color: '#4ade80',
+                  fontSize: isCard ? '12px' : '13px',
+                  fontWeight: 700,
+                }}
+              >
+                重选天赋
+              </Text>
+            </View>
           </View>
 
           <View className={`col-stack ${isCard ? 'gap-4' : 'gap-8'}`}>
@@ -64,11 +71,24 @@ export function AllocateScreen({
                       style={{
                         paddingTop: isCard ? '4px' : '6px',
                         paddingBottom: isCard ? '4px' : '6px',
-                        fontSize: isCard ? '11px' : '13px',
                       }}
                     >
-                      <Text style={{ fontWeight: 700 }}>{evo.fromName}</Text>
-                      <Text style={{ color: '#4ade80', fontWeight: 700 }}>
+                      <Text
+                        style={{
+                          fontWeight: 700,
+                          color: '#93b39f',
+                          fontSize: isCard ? '11px' : '13px',
+                        }}
+                      >
+                        {evo.fromName}
+                      </Text>
+                      <Text
+                        style={{
+                          color: '#4ade80',
+                          fontWeight: 700,
+                          fontSize: isCard ? '11px' : '13px',
+                        }}
+                      >
                         ↘ 进化为
                       </Text>
                     </View>
@@ -82,11 +102,14 @@ export function AllocateScreen({
                   >
                     <Text
                       className={isCard ? 'talent-name-card' : 'talent-name-full'}
-                      style={{ color: meta.accent }}
+                      style={{ color: meta.accent, fontWeight: 700 }}
                     >
                       {t.name}
                     </Text>
-                    <Text className={isCard ? 'talent-desc-card' : 'talent-desc-full'}>
+                    <Text
+                      className={isCard ? 'talent-desc-card' : 'talent-desc-full'}
+                      style={{ color: '#d5e8dc' }}
+                    >
                       {t.desc}
                     </Text>
                   </View>
@@ -95,12 +118,14 @@ export function AllocateScreen({
             })}
 
             {activeSynergies.map((syn) => (
-              <View
-                key={syn.id}
-                className="synergy-banner"
-                style={{ fontSize: isCard ? '11px' : '13px' }}
-              >
-                <Text>
+              <View key={syn.id} className="synergy-banner">
+                <Text
+                  style={{
+                    color: '#facc15',
+                    fontWeight: 700,
+                    fontSize: isCard ? '11px' : '13px',
+                  }}
+                >
                   羁绊激活 · {syn.name}：{syn.desc}
                 </Text>
               </View>
@@ -175,32 +200,52 @@ export function AllocateScreen({
                   </View>
 
                   <View className="row-center">
-                    <Button
-                      plain
-                      onClick={() => onChangeStat(key, -1)}
-                      disabled={!canSub}
+                    <View
+                      onClick={() => {
+                        if (canSub) onChangeStat(key, -1);
+                      }}
                       className={`${canSub ? 'stat-step-btn' : 'stat-step-btn-disabled'} ${
                         isCard ? 'step-card' : 'step-full'
                       }`}
                     >
-                      <Text>-</Text>
-                    </Button>
+                      <Text
+                        style={{
+                          fontWeight: 700,
+                          fontSize: isCard ? '16px' : '18px',
+                          color: canSub ? '#4ade80' : '#698273',
+                        }}
+                      >
+                        -
+                      </Text>
+                    </View>
                     <Text
                       className="stat-val-num"
-                      style={{ fontSize: isCard ? '16px' : '20px', fontFamily: 'monospace' }}
+                      style={{
+                        fontSize: isCard ? '16px' : '20px',
+                        fontFamily: 'monospace',
+                        color: '#f2fbf5',
+                      }}
                     >
                       {val}
                     </Text>
-                    <Button
-                      plain
-                      onClick={() => onChangeStat(key, 1)}
-                      disabled={!canAdd}
+                    <View
+                      onClick={() => {
+                        if (canAdd) onChangeStat(key, 1);
+                      }}
                       className={`${canAdd ? 'stat-step-btn' : 'stat-step-btn-disabled'} ${
                         isCard ? 'step-card' : 'step-full'
                       }`}
                     >
-                      <Text>+</Text>
-                    </Button>
+                      <Text
+                        style={{
+                          fontWeight: 700,
+                          fontSize: isCard ? '16px' : '18px',
+                          color: canAdd ? '#4ade80' : '#698273',
+                        }}
+                      >
+                        +
+                      </Text>
+                    </View>
                   </View>
                 </View>
               );
@@ -211,20 +256,18 @@ export function AllocateScreen({
 
       <View className={`footer-bar ${isCard ? 'footer-bar-card' : 'footer-bar-full'}`}>
         <View className="row-center">
-          <Button
-            plain
+          <View
             onClick={onRandomize}
             className={`btn-secondary ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
           >
-            <Text>随机分配</Text>
-          </Button>
-          <Button
-            plain
+            <Text className={`btn-txt-light ${btnFs}`}>随机分配</Text>
+          </View>
+          <View
             onClick={onStart}
             className={`btn-primary ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
           >
-            <Text>开始新人生</Text>
-          </Button>
+            <Text className={`btn-txt-dark ${btnFs}`}>开始新人生</Text>
+          </View>
         </View>
       </View>
     </View>

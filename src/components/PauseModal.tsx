@@ -1,4 +1,5 @@
-import { Button, Text, View } from '@tarojs/components';
+import { Text, View } from '@tarojs/components';
+import '../app.css';
 
 interface PauseModalProps {
   open: boolean;
@@ -22,12 +23,12 @@ export function PauseModal({ open, onResume, onRestart }: PauseModalProps) {
         >
           已暂停
         </Text>
-        <Button plain onClick={onResume} className="btn-primary btn-h-full btn-full-width">
-          <Text>继续当前人生</Text>
-        </Button>
-        <Button plain onClick={onRestart} className="btn-secondary btn-h-full btn-full-width">
-          <Text>重新抽天赋</Text>
-        </Button>
+        <View onClick={onResume} className="btn-primary btn-h-full btn-full-width">
+          <Text className="btn-txt-dark btn-fs-full">继续当前人生</Text>
+        </View>
+        <View onClick={onRestart} className="btn-secondary btn-h-full btn-full-width">
+          <Text className="btn-txt-light btn-fs-full">重新抽天赋</Text>
+        </View>
       </View>
     </View>
   );

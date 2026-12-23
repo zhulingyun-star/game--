@@ -4,8 +4,16 @@ export interface ViewProps extends React.HTMLAttributes<HTMLDivElement> {
   children?: React.ReactNode;
 }
 
-export const View: React.FC<ViewProps> = ({ children, ...rest }) => (
-  <div {...rest}>{children}</div>
+export const View: React.FC<ViewProps> = ({ children, onClick, style, ...rest }) => (
+  <div
+    onClick={onClick}
+    role={onClick ? (rest.role ?? 'button') : rest.role}
+    tabIndex={onClick ? (rest.tabIndex ?? 0) : rest.tabIndex}
+    style={onClick ? { cursor: 'pointer', ...style } : style}
+    {...rest}
+  >
+    {children}
+  </div>
 );
 
 export interface TextProps extends React.HTMLAttributes<HTMLSpanElement> {

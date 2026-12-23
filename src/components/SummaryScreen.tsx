@@ -1,7 +1,8 @@
-import { Button, ScrollView, Text, View } from '@tarojs/components';
+import { ScrollView, Text, View } from '@tarojs/components';
 import { RARITY_META, STAT_META } from '../game/data';
 import { ALL_STAT_KEYS } from '../game/engine';
 import { LifeRunSummary, ViewMode } from '../game/types';
+import '../app.css';
 
 interface SummaryScreenProps {
   summary: LifeRunSummary;
@@ -23,10 +24,11 @@ export function SummaryScreen({
   onRestart,
 }: SummaryScreenProps) {
   const isCard = viewMode === 'card';
+  const btnFs = isCard ? 'btn-fs-card' : 'btn-fs-full';
   const endCode = `#${String(summary.endingIndex).padStart(3, '0')}`;
 
   return (
-    <View className="screen-root">
+    <View className="screen-root" style={{ backgroundColor: '#000000' }}>
       <ScrollView
         scrollY
         className={`scroll-area ${isCard ? 'scroll-pad-card' : 'scroll-pad-full'}`}
@@ -176,13 +178,12 @@ export function SummaryScreen({
             </Text>
           </View>
 
-          <Button
-            plain
+          <View
             onClick={onOpenCodex}
             className={`btn-secondary btn-full-width ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
           >
-            <Text>查看 100 结局图鉴</Text>
-          </Button>
+            <Text className={`btn-txt-light ${btnFs}`}>查看 100 结局图鉴</Text>
+          </View>
 
           <View className="col-stack gap-6">
             <Text style={{ fontWeight: 700, color: '#f2fbf5', fontSize: isCard ? '12px' : '14px' }}>
@@ -192,9 +193,8 @@ export function SummaryScreen({
               const isLocked = lockedTalentId === t.id;
               const meta = RARITY_META[t.rarity];
               return (
-                <Button
+                <View
                   key={t.id}
-                  plain
                   onClick={() => onLockTalent(t.id)}
                   className={`lock-item ${isLocked ? 'lock-item-on' : 'lock-item-off'}`}
                   style={{
@@ -221,7 +221,7 @@ export function SummaryScreen({
                   >
                     {isLocked ? '[已锁定]' : '点击锁定'}
                   </Text>
-                </Button>
+                </View>
               );
             })}
           </View>
@@ -229,13 +229,12 @@ export function SummaryScreen({
       </ScrollView>
 
       <View className={`footer-bar ${isCard ? 'footer-bar-card' : 'footer-bar-full'}`}>
-        <Button
-          plain
+        <View
           onClick={onRestart}
           className={`btn-primary btn-full-width ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
         >
-          <Text>再来一局</Text>
-        </Button>
+          <Text className={`btn-txt-dark ${btnFs}`}>再来一局</Text>
+        </View>
       </View>
     </View>
   );

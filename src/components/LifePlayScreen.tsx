@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ScrollView, Text, View } from '@tarojs/components';
+import { ScrollView, Text, View } from '@tarojs/components';
 import { RARITY_META, STAT_META } from '../game/data';
 import { ALL_STAT_KEYS, checkOptionRequirement, formatDelta } from '../game/engine';
 import { ChoiceOption, SimulationState, Stats, ViewMode } from '../game/types';
+import '../app.css';
 
 interface LifePlayScreenProps {
   sim: SimulationState;
@@ -34,6 +35,7 @@ export function LifePlayScreen({
   onViewSummary,
 }: LifePlayScreenProps) {
   const isCard = viewMode === 'card';
+  const btnFs = isCard ? 'btn-fs-card' : 'btn-fs-full';
   const stickBottomRef = useRef(true);
   const [scrollTopVal, setScrollTopVal] = useState(0);
   const [showJumpBottom, setShowJumpBottom] = useState(false);
@@ -88,8 +90,15 @@ export function LifePlayScreen({
       ? 'toast-bad'
       : 'toast-good';
 
+  const toastColor =
+    toastTone === 'red' || toastTone === 'shock'
+      ? '#ff7875'
+      : toastTone === 'bad'
+      ? '#fbbf24'
+      : '#4ade80';
+
   return (
-    <View className="screen-root">
+    <View className="screen-root" style={{ backgroundColor: '#000000' }}>
       <View className={`hud-bar ${isCard ? 'hud-bar-card' : 'hud-bar-full'}`}>
         <View className="hud-grid">
           {ALL_STAT_KEYS.map((k) => {
@@ -100,7 +109,7 @@ export function LifePlayScreen({
               <View key={k} className="hud-cell">
                 <Text
                   className="hud-label"
-                  style={{ fontSize: isCard ? '10px' : '11px' }}
+                  style={{ fontSize: isCard ? '10px' : '11px', color: '#93b39f' }}
                 >
                   {meta.label}
                 </Text>
@@ -142,7 +151,7 @@ export function LifePlayScreen({
             paddingBottom: isCard ? '4px' : '6px',
           }}
         >
-          <Text style={{ fontSize: isCard ? '11px' : '13px', fontWeight: 700 }}>
+          <Text style={{ fontSize: isCard ? '11px' : '13px', fontWeight: 700, color: toastColor }}>
             {toastText}
           </Text>
         </View>
@@ -155,25 +164,38 @@ export function LifePlayScreen({
         className={`scroll-area ${isCard ? 'scroll-pad-card' : 'scroll-pad-full'}`}
       >
         <View className={`col-stack ${isCard ? 'gap-8' : 'gap-10'}`}>
-          <View
-            className="talents-strip"
-            style={{ fontSize: isCard ? '11px' : '13px' }}
-          >
-            <Text style={{ color: '#4ade80', fontWeight: 700 }}>天赋</Text>
+          <View className="talents-strip">
+            <Text style={{ color: '#4ade80', fontWeight: 700, fontSize: isCard ? '11px' : '13px' }}>
+              天赋
+            </Text>
             {sim.selectedTalents.map((t) => (
               <Text
                 key={t.id}
-                style={{ color: RARITY_META[t.rarity].accent, fontWeight: 700 }}
+                style={{
+                  color: RARITY_META[t.rarity].accent,
+                  fontWeight: 700,
+                  fontSize: isCard ? '11px' : '13px',
+                }}
               >
                 {t.name}
               </Text>
             ))}
             {sim.activeSynergies.map((s) => (
-              <Text key={s.id} style={{ color: '#facc15', fontWeight: 700 }}>
+              <Text
+                key={s.id}
+                style={{ color: '#facc15', fontWeight: 700, fontSize: isCard ? '11px' : '13px' }}
+              >
                 羁绊[{s.name}]
               </Text>
             ))}
-            <Text style={{ marginLeft: 'auto', color: '#4ade80', fontWeight: 700 }}>
+            <Text
+              style={{
+                marginLeft: 'auto',
+                color: '#4ade80',
+                fontWeight: 700,
+                fontSize: isCard ? '11px' : '13px',
+              }}
+            >
               {currentStage}
             </Text>
           </View>
@@ -199,7 +221,10 @@ export function LifePlayScreen({
                 className="log-row animate-line-in"
                 style={{ gap: isCard ? '8px' : '10px' }}
               >
-                <Text className={isCard ? 'log-age-card' : 'log-age-full'}>
+                <Text
+                  className={isCard ? 'log-age-card' : 'log-age-full'}
+                  style={{ color: '#4ade80' }}
+                >
                   {entry.age}岁
                 </Text>
 
@@ -223,6 +248,7 @@ export function LifePlayScreen({
                       style={{
                         fontSize: isCard ? '12px' : '15px',
                         lineHeight: isCard ? '17px' : '22px',
+                        color: '#cbe4d4',
                       }}
                     >
                       {entry.subText}
@@ -292,11 +318,11 @@ export function LifePlayScreen({
                 {sim.pendingChoice.options.map((opt) => {
                   const req = checkOptionRequirement(opt, sim);
                   return (
-                    <Button
+                    <View
                       key={opt.id}
-                      plain
-                      disabled={!req.unlocked}
-                      onClick={() => onPickChoice(opt)}
+                      onClick={() => {
+                        if (req.unlocked) onPickChoice(opt);
+                      }}
                       className={`choice-opt ${req.unlocked ? 'choice-opt-ok' : 'choice-opt-locked'}`}
                       style={{
                         paddingLeft: isCard ? '10px' : '12px',
@@ -311,6 +337,8 @@ export function LifePlayScreen({
                             fontWeight: 700,
                             fontSize: isCard ? '13px' : '15px',
                             color: req.unlocked ? '#f2fbf5' : '#698273',
+                            flex: 1,
+                            minWidth: 0,
                           }}
                         >
                           {opt.label}
@@ -320,6 +348,7 @@ export function LifePlayScreen({
                             fontWeight: 700,
                             fontSize: isCard ? '12px' : '14px',
                             color: req.unlocked ? '#4ade80' : '#698273',
+                            flexShrink: 0,
                           }}
                         >
                           {req.unlocked ? '▸' : '锁'}
@@ -335,7 +364,7 @@ export function LifePlayScreen({
                           {req.reason}
                         </Text>
                       )}
-                    </Button>
+                    </View>
                   );
                 })}
               </View>
@@ -369,8 +398,7 @@ export function LifePlayScreen({
       </ScrollView>
 
       {showJumpBottom && (
-        <Button
-          plain
+        <View
           onClick={jumpToBottom}
           className="jump-bottom-btn"
           style={{
@@ -378,39 +406,47 @@ export function LifePlayScreen({
             paddingBottom: isCard ? '6px' : '8px',
             paddingLeft: isCard ? '10px' : '12px',
             paddingRight: isCard ? '52px' : '58px',
-            fontSize: isCard ? '11px' : '13px',
           }}
         >
-          <Text>▾ 正在回看历史记录 · 点此回到最新</Text>
-        </Button>
+          <Text
+            style={{
+              color: '#4ade80',
+              fontWeight: 700,
+              fontSize: isCard ? '11px' : '13px',
+            }}
+          >
+            ▾ 正在回看历史记录 · 点此回到最新
+          </Text>
+        </View>
       )}
 
       <View className={`footer-bar ${isCard ? 'footer-bar-card' : 'footer-bar-full'}`}>
         {sim.ended ? (
-          <Button
-            plain
+          <View
             onClick={onViewSummary}
             className={`btn-primary btn-full-width ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
           >
-            <Text>查看毒舌战绩卡</Text>
-          </Button>
+            <Text className={`btn-txt-dark ${btnFs}`}>查看毒舌战绩卡</Text>
+          </View>
         ) : (
           <View className="row-center">
-            <Button
-              plain
-              onClick={onNextYear}
-              disabled={Boolean(sim.pendingChoice)}
+            <View
+              onClick={() => {
+                if (!sim.pendingChoice) onNextYear();
+              }}
               className={`${
                 sim.pendingChoice ? 'btn-primary-disabled' : 'btn-primary'
               } ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
             >
-              <Text>{sim.pendingChoice ? '请先抉择' : '下一年'}</Text>
-            </Button>
+              <Text className={`${sim.pendingChoice ? 'btn-txt-muted' : 'btn-txt-dark'} ${btnFs}`}>
+                {sim.pendingChoice ? '请先抉择' : '下一年'}
+              </Text>
+            </View>
 
-            <Button
-              plain
-              onClick={onToggleAuto}
-              disabled={Boolean(sim.pendingChoice)}
+            <View
+              onClick={() => {
+                if (!sim.pendingChoice) onToggleAuto();
+              }}
               className={`${
                 sim.pendingChoice
                   ? 'btn-secondary-disabled'
@@ -419,17 +455,30 @@ export function LifePlayScreen({
                   : 'btn-secondary'
               } ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
             >
-              <Text>{autoPlay ? '暂停自动' : '自动播放'}</Text>
-            </Button>
+              <Text
+                className={`${
+                  sim.pendingChoice
+                    ? 'btn-txt-muted'
+                    : autoPlay
+                    ? 'btn-txt-green'
+                    : 'btn-txt-light'
+                } ${btnFs}`}
+              >
+                {autoPlay ? '暂停自动' : '自动播放'}
+              </Text>
+            </View>
 
-            <Button
-              plain
+            <View
               onClick={onCycleSpeed}
               className={`btn-secondary ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
-              style={{ color: '#4ade80', fontFamily: 'monospace' }}
             >
-              <Text>{speed}x</Text>
-            </Button>
+              <Text
+                className={`btn-txt-green ${btnFs}`}
+                style={{ fontFamily: 'monospace' }}
+              >
+                {speed}x
+              </Text>
+            </View>
           </View>
         )}
       </View>

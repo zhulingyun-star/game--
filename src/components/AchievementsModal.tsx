@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Button, ScrollView, Text, View } from '@tarojs/components';
+import { ScrollView, Text, View } from '@tarojs/components';
 import { ACHIEVEMENTS, EVENTS, RARITY_META, TALENTS } from '../game/data';
 import { ENDINGS_100 } from '../game/endings';
 import { computeDrawOddsBoost } from '../game/engine';
 import { PersistedProgress } from '../game/types';
 import { soundFX } from '../utils/audio';
+import '../app.css';
 
 interface AchievementsModalProps {
   open: boolean;
@@ -42,17 +43,16 @@ export function AchievementsModal({ open, progress, onClose }: AchievementsModal
           <Text style={{ fontSize: '16px', fontWeight: 700, color: '#4ade80' }}>
             图鉴与统计
           </Text>
-          <Button
-            plain
+          <View
             onClick={() => {
               soundFX.click();
               onClose();
             }}
             className="stat-step-btn"
-            style={{ width: '34px', height: '34px', borderColor: '#1d4d31', color: '#f2fbf5' }}
+            style={{ width: '34px', height: '34px', borderColor: '#1d4d31' }}
           >
-            <Text>✕</Text>
-          </Button>
+            <Text style={{ fontSize: '16px', fontWeight: 700, color: '#f2fbf5' }}>✕</Text>
+          </View>
         </View>
 
         <View className="codex-stats-grid">
@@ -93,19 +93,29 @@ export function AchievementsModal({ open, progress, onClose }: AchievementsModal
               ['achievements', `成就 ${progress.unlockedAchievements.length}/${ACHIEVEMENTS.length}`],
               ['history', `战绩 ${progress.history.length}`],
             ] as const
-          ).map(([id, label]) => (
-            <Button
-              key={id}
-              plain
-              onClick={() => {
-                soundFX.click();
-                setTab(id);
-              }}
-              className={tab === id ? 'codex-tab-active' : 'codex-tab'}
-            >
-              <Text>{label}</Text>
-            </Button>
-          ))}
+          ).map(([id, label]) => {
+            const active = tab === id;
+            return (
+              <View
+                key={id}
+                onClick={() => {
+                  soundFX.click();
+                  setTab(id);
+                }}
+                className={active ? 'codex-tab-active' : 'codex-tab'}
+              >
+                <Text
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    color: active ? '#4ade80' : '#93b39f',
+                  }}
+                >
+                  {label}
+                </Text>
+              </View>
+            );
+          })}
         </View>
 
         <ScrollView scrollY className="scroll-area" style={{ padding: '12px' }}>
