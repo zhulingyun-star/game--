@@ -1,4 +1,4 @@
-import { BookOpen, Maximize2, Minimize2, Pause, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Button, Text, View } from '@tarojs/components';
 import { ViewMode } from '../game/types';
 
 interface UtilityBarProps {
@@ -25,81 +25,47 @@ export function UtilityBar({
   onRestart,
 }: UtilityBarProps) {
   const isCard = viewMode === 'card';
+  const iconCls = isCard ? 'util-btn-icon util-btn-card' : 'util-btn-icon util-btn-full';
 
   return (
-    <header
-      className={`sticky top-0 z-30 flex items-center justify-between bg-black border-b-2 border-[#1d4d31] shrink-0 ${
-        isCard ? 'pl-2.5 pr-[52px] h-9' : 'pl-3 pr-[58px] h-11'
-      }`}
-    >
-      <span
-        className={`font-bold tracking-tight text-[#4ade80] whitespace-nowrap shrink-0 ${
-          isCard ? 'text-[14px]' : 'text-[16px]'
-        }`}
-      >
+    <View className={`utility-bar ${isCard ? 'utility-bar-card' : 'utility-bar-full'}`}>
+      <Text className={`brand-title ${isCard ? 'brand-title-card' : 'brand-title-full'}`}>
         再来一局
-      </span>
+      </Text>
 
-      <nav className="flex items-center gap-1" aria-label="快捷工具">
-        <button
-          type="button"
+      <View className="nav-row">
+        <Button
+          plain
           onClick={onToggleViewMode}
-          aria-label={isCard ? '切换全屏落地页' : '切换兴趣卡小窗'}
-          className={`flex items-center gap-1 px-2 border-2 border-[#22c55e] bg-[#072213] text-[#4ade80] font-bold hover:bg-[#0d3820] active:scale-[0.97] transition-colors whitespace-nowrap shrink-0 rounded-[2px] ${
-            isCard ? 'h-6 text-[11px]' : 'h-7 text-[12px]'
-          }`}
+          className={`util-btn-mode ${isCard ? 'util-btn-mode-card' : 'util-btn-mode-full'}`}
         >
-          {isCard ? <Maximize2 className="w-3 h-3" /> : <Minimize2 className="w-3 h-3" />}
-          <span>{isCard ? '全屏' : '小窗'}</span>
-        </button>
+          <Text>{isCard ? '全屏' : '小窗'}</Text>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          plain
           onClick={onOpenCodex}
-          aria-label="打开图鉴"
-          className={`flex items-center gap-1 px-1.5 font-bold text-[#f2fbf5] hover:text-[#4ade80] border-2 border-transparent hover:border-[#22c55e] transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-            isCard ? 'h-6 text-[12px]' : 'h-8 text-[13px]'
-          }`}
+          className={`util-btn-codex ${isCard ? 'util-btn-card' : 'util-btn-full'}`}
         >
-          <BookOpen className={isCard ? 'w-3.5 h-3.5 text-[#22c55e]' : 'w-4 h-4 text-[#22c55e]'} />
-          <span>{unlockedEndingsCount}/100</span>
-        </button>
+          <Text>图鉴 {unlockedEndingsCount}/100</Text>
+        </Button>
 
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label={muted ? '开启音效' : '静音'}
-          className={`flex items-center justify-center text-[#93b39f] hover:text-[#4ade80] transition-colors shrink-0 ${
-            isCard ? 'w-6 h-6' : 'w-8 h-8'
-          }`}
-        >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
+        <Button plain onClick={onToggleMute} className={iconCls}>
+          <Text style={{ color: muted ? '#698273' : '#4ade80' }}>
+            {muted ? '静音' : '声效'}
+          </Text>
+        </Button>
 
         {showPause && (
-          <button
-            type="button"
-            onClick={onOpenPause}
-            aria-label="暂停"
-            className={`flex items-center justify-center text-[#93b39f] hover:text-[#4ade80] transition-colors shrink-0 ${
-              isCard ? 'w-6 h-6' : 'w-8 h-8'
-            }`}
-          >
-            <Pause className="w-4 h-4" />
-          </button>
+          <Button plain onClick={onOpenPause} className={iconCls}>
+            <Text>暂停</Text>
+          </Button>
         )}
 
-        <button
-          type="button"
-          onClick={onRestart}
-          aria-label="重新抽天赋"
-          className={`flex items-center justify-center text-[#93b39f] hover:text-[#4ade80] transition-colors shrink-0 ${
-            isCard ? 'w-6 h-6' : 'w-8 h-8'
-          }`}
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
-      </nav>
-    </header>
+        <Button plain onClick={onRestart} className={iconCls}>
+          <Text>重开</Text>
+        </Button>
+      </View>
+    </View>
   );
 }

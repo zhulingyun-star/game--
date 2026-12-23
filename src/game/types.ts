@@ -278,6 +278,7 @@ export interface SimulationState {
   revivedUsed: boolean;
   reviveCount: number; // 不死小强支持最多 3 次免死
   rewindUsed: boolean;
+  rockBlocksRemaining: number; // 谷底石最多抵挡 3 次减益效果
   badStreak: number;
   goodStreak: number;
   maxSwing: number; // 最大单次属性震荡（用于大起大落评价/结局）

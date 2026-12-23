@@ -1,3 +1,4 @@
+import { LATE_AND_DIVERSE_NODES } from './lateNodes';
 import { SOCIAL_WORLD_EVENTS } from './socialEvents';
 import { STORY_CHAIN_EVENTS } from './storyChains';
 import { TRACK_EVENTS } from './trackEvents';
@@ -15,41 +16,36 @@ export const STAT_META: Record<StatKey, { label: string; short: string; color: s
 // 经典五阶辨识色（新增红色天龙人至臻阶，全部采用正常双字标签）
 export const RARITY_META: Record<
   Rarity,
-  { label: string; border: string; bg: string; text: string; accent: string }
+  { label: string; borderColor: string; bgColor: string; accent: string }
 > = {
   0: {
     label: '普通',
-    border: 'border-[#1d4d31]',
-    bg: 'bg-black',
-    text: 'text-[#b6c7bd]',
+    borderColor: '#1d4d31',
+    bgColor: '#000000',
     accent: '#b6c7bd',
   },
   1: {
     label: '稀有',
-    border: 'border-[#22c55e]',
-    bg: 'bg-black',
-    text: 'text-[#38bdf8]',
+    borderColor: '#22c55e',
+    bgColor: '#000000',
     accent: '#38bdf8',
   },
   2: {
     label: '史诗',
-    border: 'border-[#22c55e]',
-    bg: 'bg-black',
-    text: 'text-[#c084fc]',
+    borderColor: '#22c55e',
+    bgColor: '#000000',
     accent: '#c084fc',
   },
   3: {
     label: '传说',
-    border: 'border-[#4ade80]',
-    bg: 'bg-black',
-    text: 'text-[#facc15]',
+    borderColor: '#4ade80',
+    bgColor: '#000000',
     accent: '#facc15',
   },
   4: {
     label: '红阶',
-    border: 'border-[#ef4444]',
-    bg: 'bg-[#1f0606]',
-    text: 'text-[#ff4d4f]',
+    borderColor: '#ef4444',
+    bgColor: '#1f0606',
     accent: '#ff4d4f',
   },
 };
@@ -78,7 +74,7 @@ export const SYNERGIES: TalentSynergy[] = [
   {
     id: 'syn_flat_god',
     name: '绝对躺平',
-    desc: '免疫所有扣血减益，且每次挡下伤害仍额外快乐 +1',
+    desc: '谷底石挡下负面减益时，额外获得快乐 +1（精神胜利拉满）',
     requiredTalents: ['t_rock_bottom', 't_thorns_happy'],
   },
   {
@@ -118,33 +114,33 @@ export const TALENTS: Talent[] = [
   {
     id: 't_red_tianlong',
     name: '天龙人',
-    desc: '开局家境 +15、颜值 +3、运气 +3，无视多数罚款与社会毒打',
+    desc: '开局家境 +10、颜值 +2、运气 +2，无视多数罚款与社会毒打',
     rarity: 4,
     isMechanic: true,
     isRed: true,
     mechanicId: 'tianlongren',
-    statMod: { MNY: 15, CHR: 3, LCK: 3 },
+    statMod: { MNY: 10, CHR: 2, LCK: 2 },
     setFlag: 'rich_kid',
   },
   {
     id: 't_red_fate_child',
     name: '气运之子',
-    desc: '唯一能让好事件永久压过坏事件的逆天体质，运气 +4',
+    desc: '唯一能让好事件永久压过坏事件的逆天体质，运气 +3',
     rarity: 4,
     isMechanic: true,
     isRed: true,
     mechanicId: 'fate_child',
-    statMod: { LCK: 4, MND: 2 },
+    statMod: { LCK: 3, MND: 1 },
   },
   {
     id: 't_red_destiny',
     name: '命运操盘手',
-    desc: '遭遇倒霉事件 50% 强行反转为好事件并额外运气 +2',
+    desc: '遭遇倒霉事件 45% 强行反转为好事件并额外运气 +1',
     rarity: 4,
     isMechanic: true,
     isRed: true,
     mechanicId: 'destiny_editor',
-    statMod: { INT: 2, LCK: 2 },
+    statMod: { INT: 2, LCK: 1 },
   },
   {
     id: 't_red_roach',
@@ -159,7 +155,7 @@ export const TALENTS: Talent[] = [
   {
     id: 't_red_capital',
     name: '资本收割机',
-    desc: '18岁起每岁家境自动 +1，免疫破产被讹等家境损耗',
+    desc: '18岁起每三年家境自动 +1，免疫破产被讹等家境损耗',
     rarity: 4,
     isMechanic: true,
     isRed: true,
@@ -174,14 +170,14 @@ export const TALENTS: Talent[] = [
     isMechanic: true,
     isRed: true,
     mechanicId: 'dimension_lord',
-    statMod: { CHR: 2, INT: 2, STR: 2, LCK: 2 },
+    statMod: { CHR: 2, INT: 2, STR: 2, LCK: 1 },
   },
 
   // ============ 机制类天赋 ============
   {
     id: 't_rock_bottom',
     name: '谷底石',
-    desc: '永远不受负面减益，因为你已经在最低点了',
+    desc: '每局最多抵挡 3 次负面减益，护盾耗尽照样挨社会毒打',
     rarity: 3,
     isMechanic: true,
     mechanicId: 'rock_bottom',
@@ -1005,7 +1001,13 @@ const CORE_EVENTS: LifeEvent[] = [
   },
 ];
 
-export const EVENTS: LifeEvent[] = [...CORE_EVENTS, ...SOCIAL_WORLD_EVENTS, ...STORY_CHAIN_EVENTS, ...TRACK_EVENTS];
+export const EVENTS: LifeEvent[] = [
+  ...CORE_EVENTS,
+  ...SOCIAL_WORLD_EVENTS,
+  ...STORY_CHAIN_EVENTS,
+  ...TRACK_EVENTS,
+  ...LATE_AND_DIVERSE_NODES,
+];
 
 export const PROCEDURAL_SUBJECTS = [
   '周二下午在菜市场',
@@ -1062,7 +1064,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'a_age_80', name: '八旬稳健', desc: '活到 80 岁及以上', rarity: 0 },
   { id: 'a_age_100', name: '百岁熬鹰王', desc: '活到 100 岁及以上', rarity: 2 },
   { id: 'a_married', name: '撒狗粮成功', desc: '顺利领证告别孤寡', rarity: 1 },
-  { id: 'a_sss', name: 'SSS 抽象天花板', desc: '单局综合评分达到 190', rarity: 3 },
+  { id: 'a_sss', name: 'SSS 抽象天花板', desc: '单局综合评分达到 172', rarity: 3 },
 ];
 
 export const DEATH_REASONS_YOUNG = [

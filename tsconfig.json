@@ -18,7 +18,13 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": [
-        "./*"
+        "./src/*"
+      ],
+      "@tarojs/taro": [
+        "./web-shim/taro.ts"
+      ],
+      "@tarojs/components": [
+        "./web-shim/components.tsx"
       ]
     },
     "allowImportingTsExtensions": true,

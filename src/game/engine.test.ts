@@ -70,29 +70,50 @@ test('resolveTalentEvolutions transforms blind bag into pool member', () => {
   assert.ok(bag.evolvePool!.includes(effectiveTalents[0].id));
 });
 
-test('rock_bottom + thorns_happy synergy blocks debuffs and grants +1 MND', () => {
+test('rock_bottom blocks at most 3 debuffs and lets 4th debuff through; thorns_happy rebounds on 4th', () => {
   const rock = TALENTS.find((t) => t.id === 't_rock_bottom')!;
   const thorns = TALENTS.find((t) => t.id === 't_thorns_happy')!;
   const synergies = detectActiveSynergies([rock, thorns]);
   assert.ok(synergies.some((s) => s.id === 'syn_flat_god'));
 
   let state = createInitialSimulation([rock, thorns], { CHR: 5, INT: 5, STR: 5, MNY: 5, LCK: 5 });
+  assert.equal(state.rockBlocksRemaining, 3);
   const beforeMnd = state.stats.MND;
+
+  for (let i = 0; i < 3; i++) {
+    state.pendingChoice = {
+      eventId: `test_loss_${i}`,
+      age: 20 + i,
+      title: '测试减益',
+      prompt: '倒霉事件',
+      tag: 'cringe',
+      options: [
+        { id: 'lose', label: '吃大亏', resultText: '扣属性', delta: { STR: -3, MNY: -2 } },
+      ],
+    };
+    state = applyChoiceOption(state, state.pendingChoice.options[0], makeSeededRng(1 + i));
+    assert.equal(state.stats.STR, 5);
+    assert.equal(state.stats.MNY, 5);
+    assert.equal(state.rockBlocksRemaining, 2 - i);
+  }
+  assert.equal(state.stats.MND, beforeMnd + 3);
+
+  // 第 4 次减益：谷底石已耗尽，必须真实扣减属性且触发反弹甲
+  const mndBefore4th = state.stats.MND;
   state.pendingChoice = {
-    eventId: 'test_loss',
-    age: 20,
-    title: '测试减益',
-    prompt: '倒霉事件',
+    eventId: 'test_loss_4',
+    age: 24,
+    title: '护盾破碎',
+    prompt: '第4次倒霉',
     tag: 'cringe',
     options: [
-      { id: 'lose', label: '吃大亏', resultText: '扣属性', delta: { STR: -3, MNY: -2 } },
+      { id: 'lose', label: '挨打', resultText: '真扣了', delta: { STR: -2, MNY: -1 } },
     ],
   };
-  state = applyChoiceOption(state, state.pendingChoice.options[0], makeSeededRng(1));
-  assert.equal(state.stats.STR, 5);
-  assert.equal(state.stats.MNY, 5);
-  assert.equal(state.stats.MND, beforeMnd + 1);
-  assert.ok(state.mechanicTriggers >= 2);
+  state = applyChoiceOption(state, state.pendingChoice.options[0], makeSeededRng(9));
+  assert.equal(state.stats.STR, 3);
+  assert.equal(state.stats.MNY, 4);
+  assert.ok(state.stats.MND > mndBefore4th);
 });
 
 test('grandma fall social choice resolves randomOutcomes and stat locks block low CHR marriage', () => {
@@ -296,5 +317,29 @@ test('million-dollar offer transitions to elite track, chains business forum, an
     assert.ok(!last.text.includes('抓娃娃机'), '精英名流线不应刷出抓娃娃机');
     assert.ok(!last.text.includes('房东拿放大镜'), '精英名流线不应刷出出租屋押金');
   }
+});
+
+test('mid/late life (age >= 35) maintains frequent interactive choices across long lives', () => {
+  let longLivesWithLateChoices = 0;
+  for (let seed = 100; seed < 120; seed++) {
+    const rng = makeSeededRng(seed);
+    const drawn = drawTenTalents(TALENTS, null, rng);
+    const { effectiveTalents } = resolveTalentEvolutions(drawn.slice(0, 3), TALENTS, rng);
+    let state = createInitialSimulation(effectiveTalents, { CHR: 5, INT: 6, STR: 8, MNY: 3, LCK: 3 });
+    let lateChoiceCount = 0;
+    let steps = 0;
+    while (!state.ended && steps < 180) {
+      steps++;
+      if (state.pendingChoice) {
+        if (state.pendingChoice.age >= 35) lateChoiceCount++;
+        const unlocked = state.pendingChoice.options.find((o) => checkOptionRequirement(o, state).unlocked);
+        state = applyChoiceOption(state, unlocked ?? state.pendingChoice.options[0], rng);
+      } else {
+        state = stepOneYear(state, EVENTS, rng);
+      }
+    }
+    if (state.age >= 50 && lateChoiceCount >= 3) longLivesWithLateChoices++;
+  }
+  assert.ok(longLivesWithLateChoices >= 5, `预期长寿局中晚年至少3次抉择，实际达标局数 ${longLivesWithLateChoices}`);
 });
 

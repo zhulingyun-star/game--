@@ -1,3 +1,4 @@
+import Taro from '@tarojs/taro';
 import {
   CULTIVATION_NAMES,
   DEATH_REASONS_MID,
@@ -39,7 +40,7 @@ import {
 
 export const BASE_ALLOCATION_POINTS = 25;
 export const MAX_STAT_ALLOC = 10;
-export const MAX_PLAY_STAT = 25;
+export const MAX_PLAY_STAT = 18;
 export const CORE_STAT_KEYS: CoreStatKey[] = ['CHR', 'INT', 'STR', 'MNY', 'LCK'];
 export const ALL_STAT_KEYS: (keyof Stats)[] = ['CHR', 'INT', 'STR', 'MNY', 'MND', 'LCK'];
 export const STORAGE_KEY = 'life_restart_bg_v3';
@@ -364,6 +365,7 @@ export function createInitialSimulation(
     revivedUsed: false,
     reviveCount: 0,
     rewindUsed: false,
+    rockBlocksRemaining: 3,
     badStreak: 0,
     goodStreak: 0,
     maxSwing: 0,
@@ -441,7 +443,8 @@ function applyDeltaWithMechanics(
   state: SimulationState,
   rawDelta: StatDelta | undefined,
   tag?: EventTag,
-  rng: RngFn = Math.random
+  rng: RngFn = Math.random,
+  opts?: { bypassRockBottom?: boolean }
 ): { appliedDelta: StatDelta; mechanicNotes: string[]; invertedToGood: boolean } {
   const applied: StatDelta = {};
   const notes: string[] = [];
@@ -461,21 +464,24 @@ function applyDeltaWithMechanics(
   const dimensionLord = hasMechanic(state, 'dimension_lord');
   const destinyEditor = hasMechanic(state, 'destiny_editor');
   const fateChild = hasMechanic(state, 'fate_child');
+  const hasRed = state.selectedTalents.some((t) => t.rarity === 4);
 
-  // 命运操盘手（红阶）：负向事件 50% 强行反转为正向并额外运气 +2！
+  // 命运操盘手（红阶）：负向事件 45% 强行反转为正向并额外运气 +1
   const totalRaw = ALL_STAT_KEYS.reduce((s, k) => s + (rawDelta[k] ?? 0), 0);
   const working: StatDelta = { ...rawDelta };
-  if (destinyEditor && totalRaw < 0 && rng() < 0.5) {
+  if (destinyEditor && totalRaw < 0 && rng() < 0.45) {
     invertedToGood = true;
     for (const k of ALL_STAT_KEYS) {
-      if ((working[k] ?? 0) < 0) working[k] = Math.abs(working[k]!);
+      if ((working[k] ?? 0) < 0) working[k] = Math.max(1, Math.ceil(Math.abs(working[k]!) * 0.75));
     }
-    working.LCK = (working.LCK ?? 0) + 2;
+    working.LCK = (working.LCK ?? 0) + 1;
     state.mechanicTriggers += 1;
-    notes.push('命运操盘手：反转厄运 +2运气');
+    notes.push('命运操盘手：反转厄运 +1运气');
   }
 
   let blockedNegativeTotal = 0;
+  let rockShieldUsedThisEvent = false;
+  const canRockBlock = rockBottom && state.rockBlocksRemaining > 0 && !opts?.bypassRockBottom;
   let hadNegative = false;
   let hadPositive = false;
   let swing = 0;
@@ -504,21 +510,21 @@ function applyDeltaWithMechanics(
       notes.push(tianlong ? '天龙人：免疫罚损' : '资本收割机：资产稳增');
     }
 
-    // 维度主宰：一半负向修正直接翻正
+    // 维度主宰：一半负向修正直接翻正（上限收束避免数值爆炸）
     if (dimensionLord && d < 0 && rng() < 0.5) {
-      d = Math.abs(d);
+      d = Math.min(2, Math.abs(d));
       state.mechanicTriggers += 1;
       notes.push('维度主宰：减益转正');
     }
 
     if (d < 0) {
       hadNegative = true;
-      if (rockBottom) {
+      if (canRockBlock) {
         blockedNegativeTotal += Math.abs(d);
-        state.mechanicTriggers += 1;
+        rockShieldUsedThisEvent = true;
         d = 0;
       } else if (thorns && k !== 'MND') {
-        const rebound = Math.abs(d);
+        const rebound = Math.min(2, Math.abs(d));
         state.stats.MND = Math.min(MAX_PLAY_STAT, Math.max(0, state.stats.MND + rebound));
         state.peakStats.MND = Math.max(state.peakStats.MND, state.stats.MND);
         applied.MND = (applied.MND ?? 0) + rebound;
@@ -527,7 +533,18 @@ function applyDeltaWithMechanics(
       }
     }
 
-    if (d > 0) hadPositive = true;
+    // 抑制后期数值爆炸：9 以上收益递减，12 以上极难继续暴涨
+    if (d > 0) {
+      hadPositive = true;
+      const cur = state.stats[k];
+      if (cur >= 13) {
+        d = !hasRed && rng() < 0.68 ? 0 : 1;
+      } else if (cur >= 11) {
+        d = !hasRed && rng() < 0.35 ? 0 : 1;
+      } else if (cur >= 9 && d > 1) {
+        d = Math.max(1, Math.ceil(d * 0.5));
+      }
+    }
 
     if (d !== 0) {
       swing += Math.abs(d);
@@ -542,8 +559,14 @@ function applyDeltaWithMechanics(
 
   state.maxSwing = Math.max(state.maxSwing, swing);
 
-  if (blockedNegativeTotal > 0) {
-    notes.unshift(`谷底石免疫 ${blockedNegativeTotal} 点减益`);
+  if (rockShieldUsedThisEvent) {
+    state.rockBlocksRemaining = Math.max(0, state.rockBlocksRemaining - 1);
+    state.mechanicTriggers += 1;
+    notes.unshift(
+      state.rockBlocksRemaining > 0
+        ? `谷底石免疫 ${blockedNegativeTotal} 点减益（剩${state.rockBlocksRemaining}次）`
+        : `谷底石免疫 ${blockedNegativeTotal} 点减益（护盾已耗尽）`
+    );
     if (flatGod) {
       state.stats.MND = Math.min(MAX_PLAY_STAT, state.stats.MND + 1);
       state.peakStats.MND = Math.max(state.peakStats.MND, state.stats.MND);
@@ -553,7 +576,7 @@ function applyDeltaWithMechanics(
     }
   }
 
-  if (hotSearch && (tag === 'meme' || tag === 'cringe')) {
+  if (hotSearch && (tag === 'meme' || tag === 'cringe') && rng() < 0.5) {
     state.stats.MND = Math.min(MAX_PLAY_STAT, state.stats.MND + 1);
     state.stats.LCK = Math.min(MAX_PLAY_STAT, state.stats.LCK + 1);
     state.peakStats.MND = Math.max(state.peakStats.MND, state.stats.MND);
@@ -564,7 +587,7 @@ function applyDeltaWithMechanics(
     notes.push('热搜常客 +1快乐/运气');
   }
 
-  if (hadNegative && reverseJinx && state.stats.LCK < 12 && rng() < 0.5) {
+  if (hadNegative && reverseJinx && state.stats.LCK < 11 && rng() < 0.45) {
     state.stats.LCK = Math.min(MAX_PLAY_STAT, state.stats.LCK + 1);
     state.peakStats.LCK = Math.max(state.peakStats.LCK, state.stats.LCK);
     applied.LCK = (applied.LCK ?? 0) + 1;
@@ -572,7 +595,7 @@ function applyDeltaWithMechanics(
     notes.push('反向毒奶 +1运气');
   }
 
-  if (hadPositive && prettyBonus) {
+  if (hadPositive && prettyBonus && state.stats.MND < 15 && rng() < 0.45) {
     state.stats.MND = Math.min(MAX_PLAY_STAT, state.stats.MND + 1);
     state.peakStats.MND = Math.max(state.peakStats.MND, state.stats.MND);
     applied.MND = (applied.MND ?? 0) + 1;
@@ -619,17 +642,16 @@ export function inferPolarity(e: LifeEvent): 'good' | 'bad' | 'mixed' | 'neutral
 export function computeGoodEventRatio(state: Pick<SimulationState, 'stats' | 'selectedTalents' | 'goodStreak' | 'badStreak'>): number {
   const fateChild = hasMechanic(state, 'fate_child');
   if (fateChild) {
-    return Math.min(0.82, 0.66 + Math.min(10, state.stats.LCK) * 0.014);
+    return Math.min(0.74, 0.64 + Math.min(8, state.stats.LCK) * 0.012);
   }
   const luck = state.stats.LCK;
-  // luck=0 => ~0.26好/0.74坏；luck=5 => ~0.41好/0.59坏；luck=10 => ~0.49好/0.51坏；极高好运仍有盛极必衰！
-  let ratio = 0.26 + Math.min(10, Math.max(0, luck)) * 0.025;
+  let ratio = 0.25 + Math.min(10, Math.max(0, luck)) * 0.024;
   if (luck >= 11) {
     ratio -= Math.min(0.08, (luck - 10) * 0.02); // 盛极必衰
   }
-  if (state.goodStreak >= 3) ratio -= 0.14; // 连赢后强制拉大起伏
-  if (state.badStreak >= 4) ratio += 0.10;  // 触底反弹一点点惊喜
-  return Math.max(0.18, Math.min(0.52, ratio));
+  if (state.goodStreak >= 3) ratio -= 0.15;
+  if (state.badStreak >= 4) ratio += 0.09;
+  return Math.max(0.18, Math.min(0.50, ratio));
 }
 
 function enqueueChain(state: SimulationState, spec: { eventId: string; delayYears: [number, number] } | undefined, rng: RngFn): void {
@@ -816,14 +838,14 @@ export function stepOneYear(
   state.lastToastTone = 'good';
 
   let passiveNote = '';
-  if (hasMechanic(state, 'capital_reaper') && nextAge >= 18 && state.stats.MNY < MAX_PLAY_STAT) {
+  if (hasMechanic(state, 'capital_reaper') && nextAge >= 18 && nextAge % 3 === 0 && state.stats.MNY < MAX_PLAY_STAT) {
     state.stats.MNY = Math.min(MAX_PLAY_STAT, state.stats.MNY + 1);
     state.peakStats.MNY = Math.max(state.peakStats.MNY, state.stats.MNY);
     passiveNote = '资本收割机 +1家境';
     state.mechanicTriggers += 1;
     state.lastMechanicToast = passiveNote;
     state.lastToastTone = 'red';
-  } else if (hasMechanic(state, 'poor_rage') && state.stats.MNY <= 2 && nextAge >= 12 && state.stats.INT < MAX_PLAY_STAT) {
+  } else if (hasMechanic(state, 'poor_rage') && state.stats.MNY <= 2 && nextAge >= 12 && nextAge % 2 === 0 && state.stats.INT < MAX_PLAY_STAT) {
     state.stats.INT = Math.min(MAX_PLAY_STAT, state.stats.INT + 1);
     state.peakStats.INT = Math.max(state.peakStats.INT, state.stats.INT);
     if (hasSynergy(state, 'syn_scholar_rich')) {
@@ -872,12 +894,14 @@ export function stepOneYear(
       return evaluateCondition(e.condition, state, nextAge);
     });
 
-    // 高频率随机抉择：距上次选择 >= 2 岁，大概率从庞大未重复抉择池中随机抽题
+    // 中晚年加密抉择：距上次选择 >= 3 岁必抽题，>= 2 岁大概率抽题（确保后半生不无聊）
     const choiceCandidates = eligible.filter((e) => e.isChoice && e.options && e.options.length > 0);
     const forceChoice = choiceCandidates.some((c) => (c.weight ?? 0) >= 26);
+    const yearsSinceChoice = nextAge - state.lastChoiceAge;
+    const choiceProb = nextAge >= 35 ? 0.9 : 0.8;
     const wantChoice =
       choiceCandidates.length > 0 &&
-      (forceChoice || (nextAge - state.lastChoiceAge >= 2 && rng() < 0.72));
+      (forceChoice || yearsSinceChoice >= 3 || (yearsSinceChoice >= 2 && rng() < choiceProb));
 
     picked = wantChoice
       ? pickWeightedEvent(choiceCandidates, state, rng)
@@ -931,14 +955,15 @@ export function stepOneYear(
       state.lastMechanicToast = allNotes[0];
     }
 
-    // 除气运之子外，成年期每年有轻微现实磨损，让坏结果略多于好结果但不过早暴毙！
+    // 除气运之子外，成年与中晚年每年有轻微现实磨损，阻止后期数值无限膨胀
     const fateChild = hasMechanic(state, 'fate_child');
     const currentNet = Object.values(appliedDelta).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0);
-    if (nextAge >= 16 && currentNet >= 0 && !fateChild && !picked.endLife && !picked.cultivationStep && !picked.isekaiStep && rng() < 0.62) {
+    const wearProb = nextAge >= 38 ? 0.72 : 0.62;
+    if (nextAge >= 16 && currentNet >= 0 && !fateChild && !picked.endLife && !picked.cultivationStep && !picked.isekaiStep && rng() < wearProb) {
       const drainPool: (keyof Stats)[] = ['MNY', 'MND', 'LCK', 'CHR', 'MND', 'MNY', 'STR'];
       const drainKey = drainPool[Math.floor(rng() * drainPool.length)];
       const drainAmt = currentNet >= 3 ? -2 : -1;
-      const drainRes = applyDeltaWithMechanics(state, { [drainKey]: drainAmt }, 'normal', rng);
+      const drainRes = applyDeltaWithMechanics(state, { [drainKey]: drainAmt }, 'normal', rng, { bypassRockBottom: true });
       for (const [k, v] of Object.entries(drainRes.appliedDelta)) {
         appliedDelta[k as keyof Stats] = (appliedDelta[k as keyof Stats] ?? 0) + (v ?? 0);
       }
@@ -1145,12 +1170,12 @@ export function applyChoiceOption(
     }
   }
 
-  if (hasMechanic(state, 'choice_bonus')) {
+  if (hasMechanic(state, 'choice_bonus') && rng() < 0.55) {
     deltaToApply.MND = (deltaToApply.MND ?? 0) + 1;
     state.mechanicTriggers += 1;
     extraNotes.push('省流课代表 +1快乐');
   }
-  if (hasMechanic(state, 'social_master') && (tag === 'social' || tag === 'absurd')) {
+  if (hasMechanic(state, 'social_master') && (tag === 'social' || tag === 'absurd') && rng() < 0.65) {
     deltaToApply.LCK = (deltaToApply.LCK ?? 0) + 1;
     state.mechanicTriggers += 1;
     extraNotes.push('街头判官 +1运气');
@@ -1234,132 +1259,131 @@ export function applyChoiceOption(
 }
 
 export function computeRankTier(score: number): { rank: RankTier; label: string } {
-  if (score >= 190) return { rank: 'SSS', label: '抽象天花板' };
-  if (score >= 155) return { rank: 'SSR', label: '人间爽文' };
-  if (score >= 120) return { rank: 'SR', label: '稳赚不赔' };
-  if (score >= 85) return { rank: 'R', label: '笑料不断' };
-  return { rank: 'D', label: '重开不亏' };
+  if (score >= 172) return { rank: 'SSS', label: '稀世爽文天花板' };
+  if (score >= 139) return { rank: 'SSR', label: '人间爽文' };
+  if (score >= 114) return { rank: 'SR', label: '勉强没亏' };
+  if (score >= 82) return { rank: 'R', label: '纯纯喜剧人' };
+  return { rank: 'D', label: '建议速重开' };
 }
 
 export function buildLifeComment(state: SimulationState, rank: RankTier): { title: string; comment: string } {
-  // 优先匹配真正导致落幕的结局，保证「锐评」与「结局标题」严丝合缝！
   if (state.flags.has('electrocuted') || state.deathReason.includes('电网')) {
     return {
       title: '十万伏特普法典型',
-      comment: '嘴贱玩梗或者手欠摸箱，中国电网零帧起手给你烫了个赛博爆炸头，下局记得管住嘴和手。',
+      comment: '别人交学费买课，你拿天灵盖交电网电费，直接烫出赛博爆炸头原地销号，下辈子手和嘴各管各的吧。',
     };
   }
   if (state.cultivationLevel >= 7) {
     return {
       title: '仙界抽象第一人',
-      comment: '别人渡劫九死一生，你靠一段科目三把天雷震鼓掌了，天道都不知道该怎么写你档案。',
+      comment: '别人渡劫被劈成焦炭，你靠一段土味科目三把天雷震到鼓掌，南天门保安查你健康码查了三天。',
     };
   }
   if (state.isekaiLevel >= 4 || (state.isHiddenEnding && state.deathReason.includes('异界'))) {
     return {
       title: '异界烧烤之神',
-      comment: '大运撞出来的不是终点，是你的餐饮帝国起点。连魔王都得排队加双份孜然。',
+      comment: '大运重卡把你撞成异界头部餐饮巨头，连魔王提刀上门都是为了催那串多放孜然的烤腰子。',
     };
   }
   if (state.isHiddenEnding && state.deathReason.includes('猎户座')) {
     return {
       title: '星际舞王',
-      comment: '外星人连夜包机请你去猎户座开舞蹈培训班，地球舞池从此少了位传奇。',
+      comment: '外星人宁可跨星系包机也要抓你去跳广场舞，证明你的精神状态已经突破银河系安保上限。',
     };
   }
   if (state.isHiddenEnding && state.deathReason.includes('锦鲤')) {
     return {
       title: '八旬头奖锦鲤',
-      comment: '八十岁随手一刮直接笑醒中头奖，这辈子晚年运气好到公证处都想蹭福气。',
+      comment: '辛辛苦苦省了八十年菜钱，临了随手刮张彩票把人生赢回来，公证处人员看你的眼神比看亲爹还热切。',
     };
   }
   if (state.flags.has('childhood_love')) {
     return {
       title: '青梅竹马人生赢家',
-      comment: '当年随手递出一根棒棒糖，几年后千金直接连人带集团一起打包回来，这波纯赚！',
+      comment: '五毛钱一根的棒棒糖换来亿万千金倒贴，这投资回报率连华尔街狼来了都得跪下喊师祖。',
     };
   }
   if (hasMechanic(state, 'tianlongren') || hasMechanic(state, 'dimension_lord')) {
     return {
       title: '红阶开挂体验卡',
-      comment: '5% 爆率的天选红阶天赋让你自带免死金牌与剧本修改器，普通人还在挨打你已经杀疯了。',
+      comment: '别人出生自带说明书，你出生自带后台修改器；虽然没打到满分爽文，但也够气死一万个打工人。',
     };
   }
   if (state.flags.has('cat_betrayed')) {
     return {
       title: '被猫篡位打工人',
-      comment: '辛辛苦苦养的流浪橘猫居然学会做 PPT 抢了你的工位，人类尊严在这一刻碎了一地。',
+      comment: '连一只流浪橘猫都学会用透视表汇报季度KPI把你挤下工位，人类打工史的耻辱柱有你一半。',
     };
   }
   if (state.flags.has('hell_intern') || state.flags.has('hell_vip')) {
     return {
       title: '地府优秀实习生',
-      comment: '加班加到负十八楼帮判官修 Excel 表格，阳寿和财运都让你用透视表偷偷改好了。',
+      comment: '活人卷不动了改去地下给阎王修表格，生死簿让你用 VLOOKUP 调成 VIP 套餐，鬼差都怕你优化裁员。',
     };
   }
   if (state.flags.has('rich_grandma')) {
     return {
       title: '道德赢家天花板',
-      comment: '别人扶老太太怕破产，你一扶扶出个隐形首富干奶奶，建议直接印进教科书。',
+      comment: '别人扶老太太怕卖房赔款，你一扶直接扶进首富家谱，建议把这招申遗造福全小区。',
     };
   }
   if (state.flags.has('tycoon_circle') || state.flags.has('million_offer')) {
     return {
-      title: '高端牌桌操盘手',
-      comment: '跨过百万年薪那道门槛后，你的日常就从抓娃娃变成了在商务论坛和大佬碰杯博弈。',
+      title: '牌桌老油条',
+      comment: '挤进百万牌桌以后每天端着茅台聊风口，嘴上全是主义心里全是套现，算盘珠子快崩人脸上。',
     };
   }
   if (state.flags.has('dubai_king')) {
     return {
       title: '迪拜沙雕顾问',
-      comment: '去一趟沙漠回来朋友圈全是豹子，这波出境闯荡赢麻了。',
+      comment: '全靠一张嘴哄得沙漠大佬连夜转账，别人出海搬砖你出海溜豹子，属实把地球玩成游乐场。',
     };
   }
   if (state.flags.has('africa_legend')) {
     return {
       title: '赤道狂野猛人',
-      comment: '骑鸵鸟、卖电风扇、非洲打猎，你的简历写出来猎头以为你在编玄幻小说。',
+      comment: '骑鸵鸟赶集、热带卖电扇，HR 看完你的简历沉默十分钟问你是不是从起点小说网越狱出来的。',
     };
   }
   if (state.flags.has('model_star')) {
     return {
       title: '行走的颜艺提款机',
-      comment: '老天追着赏颜值饭吃，这辈子最大的烦恼是晚上去哪家秀场压轴。',
+      comment: '老天爷追着往你嘴里塞饭碗，哪怕面瘫走两步都能收出场费，气哭一众努力健身三小时的兄弟。',
     };
   }
   if (hasMechanic(state, 'rock_bottom') && state.mechanicTriggers >= 3) {
     return {
-      title: '谷底永恒战神',
-      comment: `整局免疫了 ${state.mechanicTriggers} 次减益！主打一个只要躺得够平，生活就割不到我。`,
+      title: '三盾战神碎甲版',
+      comment: '谷底石帮你硬吃三次铁拳后光荣碎裂，剩下的苦你全靠厚脸皮硬抗下来，主打一个死猪不怕开水烫。',
     };
   }
   if (state.peakStats.LCK >= 10) {
     return {
       title: '阳寿抽奖挂逼',
-      comment: '运气高到系统都想查你后台，这辈子走路大概都能踢到金块。',
+      comment: '运气高到像跟服务器管理员吃过饭，走夜路踩屎都能踩出狗头金，建议查查是不是偷改过概率表。',
     };
   }
   if (state.peakStats.CHR <= 3 && !state.flags.has('married')) {
     return {
       title: '专注单身贵族',
-      comment: '虽然相亲软件对你不太友好，但你一个人省下了双份奶茶钱，赢在清醒。',
+      comment: '相亲软件自动把你归类为风景照，但单身省下的钱全换成夜宵烤串，一个人活成了整条街最自在的孤狼。',
     };
   }
   if (rank === 'D' || state.age < 15) {
     return {
-      title: '速通型选手',
-      comment: '人生体验卡用得太快了，建议立刻锁个强力天赋再来复仇。',
+      title: '速通型炮灰',
+      comment: '人生体验卡刚刮开就提示余额不足，你这局的存在价值大概就是给阎王爷凑今天的业绩KPI。',
     };
   }
   if (rank === 'SSS' || rank === 'SSR') {
     return {
-      title: '全服羡慕模板',
-      comment: '六维拉得比拉面还长，社会整活与爽点齐飞，这局值得截图发群。',
+      title: '稀世爽文天花板',
+      comment: '这破游戏压根不想让人太顺，偏偏让你混成了少数爽文样本！还不快截图去群里招仇恨？',
     };
   }
   return {
-    title: '人间清醒整活王',
-    comment: '虽说槽点满满，但每一年都活出了自己的味道，再来一局试试新剧本！',
+    title: '人间清醒搞笑男/女',
+    comment: '大起大落像坐失控跳楼机，钱没留住多少、笑话倒是攒了三卡车，下局锁个狠天赋再杀回来！',
   };
 }
 
@@ -1389,7 +1413,7 @@ export function checkUnlockedAchievements(
   if (state.age >= 80) out.add('a_age_80');
   if (state.age >= 100) out.add('a_age_100');
   if (state.flags.has('married')) out.add('a_married');
-  if (score >= 190) out.add('a_sss');
+  if (score >= 172) out.add('a_sss');
   return Array.from(out);
 }
 
@@ -1397,17 +1421,18 @@ export function buildLifeSummary(
   state: SimulationState,
   previouslyUnlocked: string[]
 ): LifeRunSummary {
-  const cultBonus = state.cultivationLevel * 7;
-  const isekaiBonus = state.isekaiLevel * 10;
-  const hiddenBonus = state.isHiddenEnding ? 22 : 0;
+  const cultBonus = state.cultivationLevel * 5;
+  const isekaiBonus = state.isekaiLevel * 7;
+  const hiddenBonus = state.isHiddenEnding ? 14 : 0;
+  const blend = (k: keyof Stats) => state.stats[k] * 0.55 + state.peakStats[k] * 0.45;
   const score = Math.round(
-    state.peakStats.CHR * 2 +
-      state.peakStats.INT * 2 +
-      state.peakStats.STR * 2 +
-      state.peakStats.MNY * 2 +
-      state.peakStats.LCK * 2.5 +
-      state.peakStats.MND * 1.2 +
-      Math.floor(state.age * 0.45) +
+    blend('CHR') * 1.85 +
+      blend('INT') * 1.85 +
+      blend('STR') * 1.85 +
+      blend('MNY') * 1.9 +
+      blend('LCK') * 2.15 +
+      blend('MND') * 1.1 +
+      Math.floor(state.age * 0.38) +
       cultBonus +
       isekaiBonus +
       hiddenBonus
@@ -1467,11 +1492,10 @@ export const DEFAULT_PROGRESS: PersistedProgress = {
 };
 
 export function loadProgress(): PersistedProgress {
-  if (typeof window === 'undefined') return { ...DEFAULT_PROGRESS };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = Taro.getStorageSync(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_PROGRESS };
-    const parsed = JSON.parse(raw) as Partial<PersistedProgress>;
+    const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<PersistedProgress>;
     return {
       totalLives: typeof parsed.totalLives === 'number' ? parsed.totalLives : 0,
       bestScore: typeof parsed.bestScore === 'number' ? parsed.bestScore : 0,
@@ -1490,11 +1514,10 @@ export function loadProgress(): PersistedProgress {
 }
 
 export function saveProgress(progress: PersistedProgress): void {
-  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    Taro.setStorageSync(STORAGE_KEY, JSON.stringify(progress));
   } catch {
-    // ignore private mode limits
+    // ignore storage errors in restricted environments
   }
 }
 

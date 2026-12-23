@@ -1,12 +1,14 @@
+import Taro from '@tarojs/taro';
+import { View } from '@tarojs/components';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AchievementsModal } from './components/AchievementsModal';
-import { AllocateScreen } from './components/AllocateScreen';
-import { LifePlayScreen } from './components/LifePlayScreen';
-import { PauseModal } from './components/PauseModal';
-import { SummaryScreen } from './components/SummaryScreen';
-import { TalentDrawScreen } from './components/TalentDrawScreen';
-import { UtilityBar } from './components/UtilityBar';
-import { EVENTS, TALENTS } from './game/data';
+import { AchievementsModal } from '../../components/AchievementsModal';
+import { AllocateScreen } from '../../components/AllocateScreen';
+import { LifePlayScreen } from '../../components/LifePlayScreen';
+import { PauseModal } from '../../components/PauseModal';
+import { SummaryScreen } from '../../components/SummaryScreen';
+import { TalentDrawScreen } from '../../components/TalentDrawScreen';
+import { UtilityBar } from '../../components/UtilityBar';
+import { EVENTS, TALENTS } from '../../game/data';
 import {
   applyChoiceOption,
   buildLifeSummary,
@@ -22,7 +24,7 @@ import {
   resolveTalentEvolutions,
   saveProgress,
   stepOneYear,
-} from './game/engine';
+} from '../../game/engine';
 import {
   ChoiceOption,
   CoreStatKey,
@@ -33,10 +35,13 @@ import {
   Talent,
   TalentEvolution,
   ViewMode,
-} from './game/types';
-import { soundFX } from './utils/audio';
+} from '../../game/types';
+import { soundFX } from '../../utils/audio';
+import './index.css';
 
-export default function App() {
+const MAX_TALENT_REROLLS = 3;
+
+export default function IndexPage() {
   const [progress, setProgress] = useState<PersistedProgress>(() => {
     const p = loadProgress();
     soundFX.muted = p.muted;
@@ -50,8 +55,8 @@ export default function App() {
     [progress.lockedTalentId]
   );
 
-  // 无首页，直接进入十连抽天赋！
   const [phase, setPhase] = useState<GamePhase>('TALENT_DRAW');
+  const [rerollsLeft, setRerollsLeft] = useState<number>(MAX_TALENT_REROLLS);
   const [drawnTalents, setDrawnTalents] = useState<Talent[]>(() =>
     drawTenTalents(TALENTS, lockedTalent, Math.random, oddsBoost)
   );
@@ -59,7 +64,6 @@ export default function App() {
     lockedTalent ? [lockedTalent.id] : []
   );
 
-  // 进入配点页后的有效天赋（包含盲盒进化结果，如 阴间福袋 ↘ 时光倒流）
   const [effectiveTalents, setEffectiveTalents] = useState<Talent[]>([]);
   const [evolutions, setEvolutions] = useState<TalentEvolution[]>([]);
   const [allocation, setAllocation] = useState<Record<CoreStatKey, number>>({
@@ -80,9 +84,17 @@ export default function App() {
 
   const [codexOpen, setCodexOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
-    typeof window !== 'undefined' && window.innerHeight <= 580 ? 'card' : 'full'
-  );
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    try {
+      const info = Taro.getSystemInfoSync?.();
+      if (info && typeof info.windowHeight === 'number' && info.windowHeight <= 580) {
+        return 'card';
+      }
+    } catch {
+      // ignore system info failure
+    }
+    return 'full';
+  });
 
   const anyModalOpen = codexOpen || pauseOpen;
 
@@ -91,36 +103,26 @@ export default function App() {
     saveProgress(next);
   }, []);
 
-  // 记录见到过的天赋（用于计算真实爆率与收集率）
-  const recordSeenTalents = useCallback(
-    (talents: Talent[]) => {
-      setProgress((prev) => {
-        const set = new Set(prev.seenTalentIdsAll);
-        let changed = false;
-        for (const t of talents) {
-          if (!set.has(t.id)) {
-            set.add(t.id);
-            changed = true;
-          }
+  const recordSeenTalents = useCallback((talents: Talent[]) => {
+    setProgress((prev) => {
+      const set = new Set(prev.seenTalentIdsAll);
+      let changed = false;
+      for (const t of talents) {
+        if (!set.has(t.id)) {
+          set.add(t.id);
+          changed = true;
         }
-        if (!changed) return prev;
-        const next = { ...prev, seenTalentIdsAll: Array.from(set) };
-        saveProgress(next);
-        return next;
-      });
-    },
-    []
-  );
+      }
+      if (!changed) return prev;
+      const next = { ...prev, seenTalentIdsAll: Array.from(set) };
+      saveProgress(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     recordSeenTalents(drawnTalents);
   }, [drawnTalents, recordSeenTalents]);
-
-  // 同步 body 状态方便辅助检查
-  useEffect(() => {
-    document.body.dataset.state =
-      phase === 'SUMMARY' ? 'gameover' : pauseOpen ? 'paused' : 'playing';
-  }, [phase, pauseOpen]);
 
   const showToast = useCallback((msg: string) => {
     setToastText(msg);
@@ -136,7 +138,6 @@ export default function App() {
     [effectiveTalents]
   );
 
-  // 结束一局时自动结算并写入持久化（结局图鉴 / 成就 / 事件收集率 / 历史）
   const finalizeSummary = useCallback(
     (endedState: SimulationState) => {
       const built = buildLifeSummary(endedState, progress.unlockedAchievements);
@@ -173,48 +174,42 @@ export default function App() {
 
   const handleToggleViewMode = useCallback(() => {
     soundFX.click();
-    setViewMode((prev) => {
-      const next: ViewMode = prev === 'card' ? 'full' : 'card';
-      if (typeof document !== 'undefined') {
-        try {
-          if (next === 'full' && !document.fullscreenElement) {
-            document.documentElement.requestFullscreen?.().catch(() => {});
-          } else if (next === 'card' && document.fullscreenElement) {
-            document.exitFullscreen?.().catch(() => {});
-          }
-        } catch {
-          // 某些内嵌浏览器环境禁用 Fullscreen API，仅切换应用内小窗/全屏布局即可
-        }
-      }
-      return next;
-    });
+    setViewMode((prev) => (prev === 'card' ? 'full' : 'card'));
   }, []);
 
   const handleReroll = useCallback(() => {
+    if (rerollsLeft <= 0) return;
+    setRerollsLeft((n) => Math.max(0, n - 1));
     const next = drawTenTalents(TALENTS, lockedTalent, Math.random, oddsBoost);
     if (next.some((t) => t.rarity === 4)) soundFX.redTalent();
     else soundFX.reroll();
     setDrawnTalents(next);
     setSelectedIds(lockedTalent ? [lockedTalent.id] : []);
-  }, [lockedTalent, oddsBoost]);
+  }, [rerollsLeft, lockedTalent, oddsBoost]);
 
-  const handleToggleTalent = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      if (prev.includes(id)) {
-        soundFX.deselect();
-        return prev.filter((x) => x !== id);
-      }
-      if (prev.length >= 3) return prev;
-      const target = drawnTalents.find((t) => t.id === id);
-      if (target?.rarity === 4) soundFX.redTalent();
-      else soundFX.select();
-      return [...prev, id];
-    });
-  }, [drawnTalents]);
+  const handleToggleTalent = useCallback(
+    (id: string) => {
+      setSelectedIds((prev) => {
+        if (prev.includes(id)) {
+          soundFX.deselect();
+          return prev.filter((x) => x !== id);
+        }
+        if (prev.length >= 3) return prev;
+        const target = drawnTalents.find((t) => t.id === id);
+        if (target?.rarity === 4) soundFX.redTalent();
+        else soundFX.select();
+        return [...prev, id];
+      });
+    },
+    [drawnTalents]
+  );
 
   const handleRandomPick = useCallback(() => {
     soundFX.reroll();
-    const locked = lockedTalent && drawnTalents.some((t) => t.id === lockedTalent.id) ? [lockedTalent.id] : [];
+    const locked =
+      lockedTalent && drawnTalents.some((t) => t.id === lockedTalent.id)
+        ? [lockedTalent.id]
+        : [];
     const rest = drawnTalents
       .filter((t) => !locked.includes(t.id))
       .sort(() => Math.random() - 0.5)
@@ -227,7 +222,10 @@ export default function App() {
     if (selectedIds.length !== 3) return;
     soundFX.breakthrough();
     const picked = drawnTalents.filter((t) => selectedIds.includes(t.id));
-    const { effectiveTalents: eff, evolutions: evos } = resolveTalentEvolutions(picked, TALENTS);
+    const { effectiveTalents: eff, evolutions: evos } = resolveTalentEvolutions(
+      picked,
+      TALENTS
+    );
     setEffectiveTalents(eff);
     setEvolutions(evos);
     recordSeenTalents(eff);
@@ -364,11 +362,10 @@ export default function App() {
     [progress, persistProgress]
   );
 
-  // 自动播放节奏：1x = 1.15s/年（舒适看字约 3-5 分钟一局），2x = 0.52s/年
   useEffect(() => {
     if (phase !== 'SIMULATING' || !autoPlay || anyModalOpen) return;
     const ms = speed === 2 ? 520 : 1150;
-    const timer = window.setInterval(() => {
+    const timer = setInterval(() => {
       const cur = simRef.current;
       if (!cur || cur.ended || cur.pendingChoice) {
         setAutoPlay(false);
@@ -376,69 +373,14 @@ export default function App() {
       }
       handleStepYear();
     }, ms);
-    return () => window.clearInterval(timer);
+    return () => clearInterval(timer);
   }, [phase, autoPlay, speed, anyModalOpen, handleStepYear]);
-
-  // 键盘快捷操作
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && anyModalOpen) {
-        setCodexOpen(false);
-        setPauseOpen(false);
-        return;
-      }
-      if (e.key.toLowerCase() === 'm') {
-        handleToggleMute();
-        return;
-      }
-      if (anyModalOpen) return;
-
-      if (phase === 'SIMULATING' && sim) {
-        if (e.key === ' ') {
-          e.preventDefault();
-          if (sim.ended) handleViewSummary();
-          else if (!sim.pendingChoice) handleStepYear();
-        } else if (e.key.toLowerCase() === 'p') {
-          setAutoPlay(false);
-          setPauseOpen(true);
-        } else if (sim.pendingChoice && ['1', '2', '3'].includes(e.key)) {
-          const opt = sim.pendingChoice.options[Number(e.key) - 1];
-          if (opt) handlePickChoice(opt);
-        }
-      } else if (phase === 'SUMMARY' && e.key.toLowerCase() === 'r') {
-        handleRestartToDraw();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [
-    phase,
-    sim,
-    anyModalOpen,
-    handleToggleMute,
-    handleStepYear,
-    handlePickChoice,
-    handleViewSummary,
-    handleRestartToDraw,
-  ]);
 
   const isCard = viewMode === 'card';
 
   return (
-    <div
-      className={`min-h-screen w-full bg-black text-[#f2fbf5] flex justify-center ${
-        isCard ? 'items-center p-2' : ''
-      }`}
-    >
-      {/* 双模式容器：兴趣卡局部小窗（紧凑高密度，可一键全屏） vs 落地页完整全屏版 */}
-      <div
-        data-view-mode={viewMode}
-        className={`relative w-full max-w-[430px] bg-black flex flex-col overflow-hidden ${
-          isCard
-            ? 'h-[450px] max-h-[86dvh] border-2 border-[#22c55e] rounded-[2px]'
-            : 'h-[100dvh] sm:border-x-2 sm:border-[#122e1d]'
-        }`}
-      >
+    <View className={isCard ? 'app-outer app-outer-card' : 'app-outer'}>
+      <View className={`app-shell ${isCard ? 'app-shell-card' : 'app-shell-full'}`}>
         <UtilityBar
           muted={progress.muted}
           showPause={phase === 'SIMULATING'}
@@ -459,32 +401,29 @@ export default function App() {
           onRestart={handleRestartToDraw}
         />
 
-        {/* 右侧抖音点赞/评论/转发安全区极淡分割线（紧贴容器内部，不溢出小窗） */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-0 bottom-0 z-10 border-r border-dashed border-[#122e1d]/70 ${
-            isCard ? 'right-[44px]' : 'right-[50px]'
-          }`}
+        <View
+          className={`safe-divider ${isCard ? 'safe-divider-card' : 'safe-divider-full'}`}
         />
 
         {phase === 'TALENT_DRAW' && (
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <View className="phase-wrap">
             <TalentDrawScreen
               talents={drawnTalents}
               selectedIds={selectedIds}
               lockedTalentId={progress.lockedTalentId}
               oddsBoost={oddsBoost}
+              rerollsLeft={rerollsLeft}
               viewMode={viewMode}
               onToggleTalent={handleToggleTalent}
               onReroll={handleReroll}
               onRandomPick={handleRandomPick}
               onConfirm={handleConfirmTalents}
             />
-          </div>
+          </View>
         )}
 
         {phase === 'ALLOCATE' && (
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <View className="phase-wrap">
             <AllocateScreen
               selectedTalents={effectiveTalents}
               evolutions={evolutions}
@@ -503,7 +442,7 @@ export default function App() {
               }}
               onStart={handleStartLife}
             />
-          </div>
+          </View>
         )}
 
         {phase === 'SIMULATING' && sim && (
@@ -532,7 +471,7 @@ export default function App() {
         )}
 
         {phase === 'SUMMARY' && summary && (
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <View className="phase-wrap">
             <SummaryScreen
               summary={summary}
               lockedTalentId={progress.lockedTalentId}
@@ -545,7 +484,7 @@ export default function App() {
               }}
               onRestart={handleRestartToDraw}
             />
-          </div>
+          </View>
         )}
 
         <AchievementsModal
@@ -561,7 +500,7 @@ export default function App() {
           }}
           onRestart={handleRestartToDraw}
         />
-      </div>
-    </div>
+      </View>
+    </View>
   );
 }

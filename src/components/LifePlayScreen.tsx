@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ChevronRight, Lock, Pause, Play } from 'lucide-react';
+import { Button, ScrollView, Text, View } from '@tarojs/components';
 import { RARITY_META, STAT_META } from '../game/data';
 import { ALL_STAT_KEYS, checkOptionRequirement, formatDelta } from '../game/engine';
 import { ChoiceOption, SimulationState, Stats, ViewMode } from '../game/types';
@@ -34,15 +34,13 @@ export function LifePlayScreen({
   onViewSummary,
 }: LifePlayScreenProps) {
   const isCard = viewMode === 'card';
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickBottomRef = useRef(true);
+  const [scrollTopVal, setScrollTopVal] = useState(0);
   const [showJumpBottom, setShowJumpBottom] = useState(false);
 
   const prevStatsRef = useRef<Stats>(sim.stats);
   const [deltas, setDeltas] = useState<Partial<Stats>>({});
-  const [flashKey, setFlashKey] = useState(0);
 
-  // 属性变动短促浮动反馈（▲/▼）
   useEffect(() => {
     const prev = prevStatsRef.current;
     const diff: Partial<Stats> = {};
@@ -57,371 +55,384 @@ export function LifePlayScreen({
     prevStatsRef.current = { ...sim.stats };
     if (changed) {
       setDeltas(diff);
-      setFlashKey((n) => n + 1);
     }
   }, [sim.stats]);
 
-  // 自由拖拽回看：仅当用户本来就停在底部时才自动跟随新岁数，绝不抢滚动条！
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
     if (stickBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
+      setScrollTopVal((n) => (n >= 999999 ? 999998 : 999999 + sim.logs.length));
     }
   }, [sim.logs.length, sim.pendingChoice, sim.ended]);
 
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const nearBottom = distanceFromBottom < 80;
+  const handleScroll = (e: { detail: { scrollTop: number; scrollHeight: number } }) => {
+    const top = e?.detail?.scrollTop ?? 0;
+    const height = e?.detail?.scrollHeight ?? 0;
+    const nearBottom = height <= 0 || height - top < 520;
     stickBottomRef.current = nearBottom;
-    setShowJumpBottom(!nearBottom && sim.logs.length > 4);
+    setShowJumpBottom(!nearBottom && sim.logs.length > 6);
   };
 
   const jumpToBottom = () => {
-    const el = scrollRef.current;
-    if (!el) return;
     stickBottomRef.current = true;
     setShowJumpBottom(false);
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    setScrollTopVal((n) => (n >= 1000500 ? 1000400 : n + 50));
   };
 
   const currentStage =
     sim.logs.length > 0 ? sim.logs[sim.logs.length - 1].stageLabel : '降生';
 
-  const toastStyle =
+  const toastCls =
     toastTone === 'red' || toastTone === 'shock'
-      ? 'border-[#ff4d4f] bg-[#240505] text-[#ff7875]'
+      ? 'toast-shock'
       : toastTone === 'bad'
-      ? 'border-[#f59e0b] bg-[#1f1302] text-[#fbbf24]'
-      : 'border-[#4ade80] bg-[#072213] text-[#4ade80]';
+      ? 'toast-bad'
+      : 'toast-good';
 
   return (
-    <div className="flex flex-col flex-1 bg-black min-h-0 overflow-hidden">
-      {/* 紧凑吸顶六维（完整双字：颜值 / 智力 / 体质 / 家境 / 快乐 / 运气） */}
-      <div
-        className={`bg-black border-b-2 border-[#22c55e] shrink-0 ${
-          isCard ? 'pl-2 pr-[50px] py-1' : 'pl-2.5 pr-[56px] py-1.5'
-        }`}
-      >
-        <div className="grid grid-cols-6 gap-0.5 text-center" aria-label="六维属性">
+    <View className="screen-root">
+      <View className={`hud-bar ${isCard ? 'hud-bar-card' : 'hud-bar-full'}`}>
+        <View className="hud-grid">
           {ALL_STAT_KEYS.map((k) => {
             const meta = STAT_META[k];
             const val = sim.stats[k];
             const d = deltas[k];
             return (
-              <div key={k} className="relative flex flex-col items-center justify-center py-0.5">
-                <span
-                  className={`font-bold text-[#93b39f] leading-tight whitespace-nowrap ${
-                    isCard ? 'text-[10px]' : 'text-[11px]'
-                  }`}
+              <View key={k} className="hud-cell">
+                <Text
+                  className="hud-label"
+                  style={{ fontSize: isCard ? '10px' : '11px' }}
                 >
                   {meta.label}
-                </span>
-                <span
-                  className={`font-mono font-bold leading-tight tabular-nums ${
-                    isCard ? 'text-[15px]' : 'text-[17px]'
-                  }`}
-                  style={{ color: val >= 10 ? '#facc15' : val <= 1 ? '#f87171' : '#f2fbf5' }}
+                </Text>
+                <Text
+                  className="hud-num"
+                  style={{
+                    fontSize: isCard ? '15px' : '17px',
+                    color: val >= 10 ? '#facc15' : val <= 1 ? '#f87171' : '#f2fbf5',
+                  }}
                 >
                   {val}
-                </span>
+                </Text>
                 {d !== undefined && d !== 0 && (
-                  <span
-                    key={`${flashKey}_${k}`}
-                    className={`animate-delta-rise absolute -bottom-1 right-0 font-mono text-[10px] font-bold tabular-nums pointer-events-none ${
-                      d > 0 ? 'text-[#4ade80]' : 'text-[#f87171]'
-                    }`}
+                  <Text
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      fontFamily: 'monospace',
+                      color: d > 0 ? '#4ade80' : '#f87171',
+                    }}
                   >
-                    {d > 0 ? `▲${d}` : `▼${Math.abs(d)}`}
-                  </span>
+                    {d > 0 ? `+${d}` : d}
+                  </Text>
                 )}
-              </div>
+              </View>
             );
           })}
-        </div>
-      </div>
+        </View>
+      </View>
 
-      {/* 机制/羁绊通知条：置于正常文档流 shrink-0，绝不遮挡天赋栏与正文！ */}
       {toastText && (
-        <div
+        <View
           key={toastKey}
-          className={`shrink-0 border-b-2 ${toastStyle} ${
-            isCard ? 'pl-2.5 pr-[52px] py-1 text-[11px]' : 'pl-3 pr-[58px] py-1.5 text-[13px]'
-          } font-bold animate-toast-pop`}
+          className={`toast-bar ${toastCls}`}
+          style={{
+            paddingLeft: isCard ? '10px' : '12px',
+            paddingRight: isCard ? '52px' : '58px',
+            paddingTop: isCard ? '4px' : '6px',
+            paddingBottom: isCard ? '4px' : '6px',
+          }}
         >
-          {toastText}
-        </div>
+          <Text style={{ fontSize: isCard ? '11px' : '13px', fontWeight: 700 }}>
+            {toastText}
+          </Text>
+        </View>
       )}
 
-      {/* 自由上下拖拽回看的时间线容器 */}
-      <div
-        ref={scrollRef}
+      <ScrollView
+        scrollY
+        scrollTop={scrollTopVal}
         onScroll={handleScroll}
-        data-testid="timeline-scroll"
-        className={`flex-1 overflow-y-auto game-scroll flex flex-col touch-pan-y ${
-          isCard ? 'pl-2.5 pr-[52px] pt-2 pb-4 gap-2' : 'pl-3 pr-[58px] pt-2.5 pb-6 gap-2.5'
-        }`}
+        className={`scroll-area ${isCard ? 'scroll-pad-card' : 'scroll-pad-full'}`}
       >
-        {/* 开局装备的天赋/羁绊一行摘要 */}
-        <div
-          className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium text-[#93b39f] pb-1.5 border-b border-[#1d4d31] ${
-            isCard ? 'text-[11px]' : 'text-[13px]'
-          }`}
-        >
-          <span className="text-[#4ade80] font-bold">天赋</span>
-          {sim.selectedTalents.map((t) => (
-            <span key={t.id} className={RARITY_META[t.rarity].text + ' font-bold'}>
-              {t.name}
-            </span>
-          ))}
-          {sim.activeSynergies.map((s) => (
-            <span key={s.id} className="text-[#facc15] font-bold">
-              · 羁绊[{s.name}]
-            </span>
-          ))}
-          <span className="ml-auto font-bold text-[#4ade80]">{currentStage}</span>
-        </div>
+        <View className={`col-stack ${isCard ? 'gap-8' : 'gap-10'}`}>
+          <View
+            className="talents-strip"
+            style={{ fontSize: isCard ? '11px' : '13px' }}
+          >
+            <Text style={{ color: '#4ade80', fontWeight: 700 }}>天赋</Text>
+            {sim.selectedTalents.map((t) => (
+              <Text
+                key={t.id}
+                style={{ color: RARITY_META[t.rarity].accent, fontWeight: 700 }}
+              >
+                {t.name}
+              </Text>
+            ))}
+            {sim.activeSynergies.map((s) => (
+              <Text key={s.id} style={{ color: '#facc15', fontWeight: 700 }}>
+                羁绊[{s.name}]
+              </Text>
+            ))}
+            <Text style={{ marginLeft: 'auto', color: '#4ade80', fontWeight: 700 }}>
+              {currentStage}
+            </Text>
+          </View>
 
-        {/* 单行紧凑事件流（兴趣卡高密度，落地页舒展） */}
-        {sim.logs.map((entry) => {
-          const meta = RARITY_META[entry.rarity];
-          const deltaStr = formatDelta(entry.delta);
-          const isHigh = entry.rarity >= 2 || entry.isHiddenEnding || entry.isEnding;
+          {sim.logs.map((entry) => {
+            const meta = RARITY_META[entry.rarity];
+            const deltaStr = formatDelta(entry.delta);
+            const isHigh = entry.rarity >= 2 || entry.isHiddenEnding || entry.isEnding;
+            const mainColor =
+              entry.rarity === 4
+                ? '#ff4d4f'
+                : entry.isHiddenEnding
+                ? '#facc15'
+                : entry.isEnding
+                ? '#f87171'
+                : isHigh
+                ? meta.accent
+                : '#f2fbf5';
 
-          return (
-            <article key={entry.id} className="animate-line-in">
-              <div className={`flex items-start ${isCard ? 'gap-2' : 'gap-2.5'}`}>
-                <span
-                  className={`shrink-0 text-right font-mono font-bold text-[#4ade80] tabular-nums pt-[1px] ${
-                    isCard ? 'w-[38px] text-[13px]' : 'w-[46px] text-[15px]'
-                  }`}
-                >
+            return (
+              <View
+                key={entry.id}
+                className="log-row animate-line-in"
+                style={{ gap: isCard ? '8px' : '10px' }}
+              >
+                <Text className={isCard ? 'log-age-card' : 'log-age-full'}>
                   {entry.age}岁
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p
-                    className={`font-medium ${
-                      isCard ? 'text-[13px] leading-[1.45]' : 'text-[16px] leading-[1.56]'
-                    } ${
-                      entry.rarity === 4
-                        ? 'text-[#ff4d4f] font-bold'
-                        : entry.isHiddenEnding
-                        ? 'text-[#facc15] font-bold'
-                        : entry.isEnding
-                        ? 'text-[#f87171] font-bold'
-                        : isHigh
-                        ? meta.text + ' font-bold'
-                        : 'text-[#f2fbf5]'
-                    }`}
+                </Text>
+
+                <View className="log-body">
+                  <Text
+                    style={{
+                      fontSize: isCard ? '13px' : '16px',
+                      lineHeight: isCard ? '19px' : '24px',
+                      fontWeight: isHigh ? 700 : 500,
+                      color: mainColor,
+                    }}
                   >
-                    {entry.isNode && (
-                      <span className="mr-1 text-[#4ade80] font-bold">[节点]</span>
-                    )}
-                    {entry.isChain && (
-                      <span className="mr-1 text-[#facc15] font-bold">[后续]</span>
-                    )}
+                    {entry.isNode ? '[节点] ' : entry.isChain ? '[后续] ' : ''}
                     {entry.text}
-                    {deltaStr && (
-                      <span
-                        className={`ml-1.5 font-mono font-bold text-[#93b39f] tabular-nums ${
-                          isCard ? 'text-[11px]' : 'text-[13px]'
-                        }`}
-                      >
-                        [{deltaStr}]
-                      </span>
-                    )}
-                  </p>
+                    {deltaStr ? ` [${deltaStr}]` : ''}
+                  </Text>
 
                   {entry.subText && (
-                    <p
-                      className={`mt-0.5 pl-2 border-l-2 border-[#22c55e] font-medium text-[#cbe4d4] ${
-                        isCard ? 'text-[12px] leading-[1.42]' : 'text-[15px] leading-[1.52]'
-                      }`}
+                    <Text
+                      className="log-subtext"
+                      style={{
+                        fontSize: isCard ? '12px' : '15px',
+                        lineHeight: isCard ? '17px' : '22px',
+                      }}
                     >
                       {entry.subText}
-                    </p>
+                    </Text>
                   )}
 
                   {entry.mechanicNote && (
-                    <p
-                      className={`mt-0.5 font-bold ${
-                        entry.rarity === 4 ? 'text-[#ff7875]' : 'text-[#4ade80]'
-                      } ${isCard ? 'text-[11px]' : 'text-[13px]'}`}
+                    <Text
+                      style={{
+                        fontWeight: 700,
+                        fontSize: isCard ? '11px' : '13px',
+                        color: entry.rarity === 4 ? '#ff7875' : '#4ade80',
+                      }}
                     >
                       {entry.mechanicNote}
-                    </p>
+                    </Text>
                   )}
-                </div>
-              </div>
-            </article>
-          );
-        })}
+                </View>
+              </View>
+            );
+          })}
 
-        {/* 关键社会化/整活抉择框 */}
-        {sim.pendingChoice && (
-          <section
-            aria-label="人生关键抉择"
-            className={`animate-line-in border-2 rounded-[2px] flex flex-col ${
-              sim.pendingChoice.isChain
-                ? 'border-[#facc15] bg-[#141002]'
-                : 'border-[#4ade80] bg-[#041209]'
-            } ${isCard ? 'p-2 gap-1.5' : 'p-3 gap-2.5'}`}
-          >
-            <div className="flex items-baseline justify-between gap-2">
-              <h2
-                className={`font-bold ${
-                  sim.pendingChoice.isChain ? 'text-[#facc15]' : 'text-[#4ade80]'
-                } ${isCard ? 'text-[13px]' : 'text-[16px]'}`}
-              >
-                {sim.pendingChoice.title}
-              </h2>
-              <span
-                className={`font-mono font-bold text-[#facc15] tabular-nums shrink-0 ${
-                  isCard ? 'text-[12px]' : 'text-[14px]'
-                }`}
-              >
-                {sim.pendingChoice.age}岁
-              </span>
-            </div>
-
-            <p
-              className={`font-medium text-[#f2fbf5] ${
-                isCard ? 'text-[13px] leading-[1.42]' : 'text-[16px] leading-[1.55]'
+          {sim.pendingChoice && (
+            <View
+              className={`choice-box animate-line-in ${
+                sim.pendingChoice.isChain ? 'choice-box-chain' : 'choice-box-normal'
               }`}
+              style={{
+                padding: isCard ? '8px' : '12px',
+                gap: isCard ? '6px' : '10px',
+              }}
             >
-              {sim.pendingChoice.prompt}
-            </p>
+              <View className="row-between">
+                <Text
+                  style={{
+                    fontWeight: 700,
+                    fontSize: isCard ? '13px' : '16px',
+                    color: sim.pendingChoice.isChain ? '#facc15' : '#4ade80',
+                  }}
+                >
+                  {sim.pendingChoice.title}
+                </Text>
+                <Text
+                  style={{
+                    fontWeight: 700,
+                    fontFamily: 'monospace',
+                    fontSize: isCard ? '12px' : '14px',
+                    color: '#facc15',
+                  }}
+                >
+                  {sim.pendingChoice.age}岁
+                </Text>
+              </View>
 
-            <div className={`flex flex-col mt-0.5 ${isCard ? 'gap-1.5' : 'gap-2'}`}>
-              {sim.pendingChoice.options.map((opt) => {
-                const req = checkOptionRequirement(opt, sim);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={!req.unlocked}
-                    onClick={() => onPickChoice(opt)}
-                    className={`w-full text-left rounded-[2px] transition-colors active:scale-[0.99] flex flex-col gap-0.5 ${
-                      isCard ? 'px-2.5 py-1.5 min-h-[38px]' : 'px-3 py-2.5 min-h-[46px]'
-                    } ${
-                      req.unlocked
-                        ? 'border-2 border-[#22c55e] bg-black text-[#f2fbf5] hover:bg-[#072213] hover:border-[#4ade80]'
-                        : 'border-2 border-[#173623] bg-black text-[#698273] cursor-not-allowed'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`font-bold ${isCard ? 'text-[13px]' : 'text-[15px]'}`}>
-                        {opt.label}
-                      </span>
-                      {req.unlocked ? (
-                        <ChevronRight className="w-4 h-4 text-[#4ade80] shrink-0" />
-                      ) : (
-                        <Lock className="w-4 h-4 text-[#698273] shrink-0" />
+              <Text
+                style={{
+                  fontWeight: 500,
+                  color: '#f2fbf5',
+                  fontSize: isCard ? '13px' : '16px',
+                  lineHeight: isCard ? '19px' : '24px',
+                }}
+              >
+                {sim.pendingChoice.prompt}
+              </Text>
+
+              <View className={`col-stack ${isCard ? 'gap-6' : 'gap-8'}`}>
+                {sim.pendingChoice.options.map((opt) => {
+                  const req = checkOptionRequirement(opt, sim);
+                  return (
+                    <Button
+                      key={opt.id}
+                      plain
+                      disabled={!req.unlocked}
+                      onClick={() => onPickChoice(opt)}
+                      className={`choice-opt ${req.unlocked ? 'choice-opt-ok' : 'choice-opt-locked'}`}
+                      style={{
+                        paddingLeft: isCard ? '10px' : '12px',
+                        paddingRight: isCard ? '10px' : '12px',
+                        paddingTop: isCard ? '6px' : '10px',
+                        paddingBottom: isCard ? '6px' : '10px',
+                      }}
+                    >
+                      <View className="row-between">
+                        <Text
+                          style={{
+                            fontWeight: 700,
+                            fontSize: isCard ? '13px' : '15px',
+                            color: req.unlocked ? '#f2fbf5' : '#698273',
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                        <Text
+                          style={{
+                            fontWeight: 700,
+                            fontSize: isCard ? '12px' : '14px',
+                            color: req.unlocked ? '#4ade80' : '#698273',
+                          }}
+                        >
+                          {req.unlocked ? '▸' : '锁'}
+                        </Text>
+                      </View>
+                      {!req.unlocked && req.reason && (
+                        <Text
+                          style={{
+                            fontSize: isCard ? '11px' : '12px',
+                            color: '#8ba395',
+                          }}
+                        >
+                          {req.reason}
+                        </Text>
                       )}
-                    </div>
-                    {!req.unlocked && req.reason && (
-                      <span
-                        className={`font-medium text-[#8ba395] leading-snug ${
-                          isCard ? 'text-[11px]' : 'text-[12px]'
-                        }`}
-                      >
-                        {req.reason}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
+                    </Button>
+                  );
+                })}
+              </View>
+            </View>
+          )}
 
-        {sim.ended && (
-          <div className="border-2 border-[#facc15] bg-[#141002] p-2.5 text-center rounded-[2px] animate-line-in">
-            <p className={`font-bold text-[#facc15] ${isCard ? 'text-[14px]' : 'text-[16px]'}`}>
-              {sim.isHiddenEnding ? '隐藏结局已触发' : '本局人生落幕'}
-            </p>
-            <p className={`mt-0.5 font-medium text-[#f2fbf5] ${isCard ? 'text-[12px]' : 'text-[14px]'}`}>
-              {sim.deathReason}
-            </p>
-          </div>
-        )}
-      </div>
+          {sim.ended && (
+            <View className="ended-banner animate-line-in">
+              <Text
+                style={{
+                  fontWeight: 700,
+                  color: '#facc15',
+                  fontSize: isCard ? '14px' : '16px',
+                }}
+              >
+                {sim.isHiddenEnding ? '隐藏结局已触发' : '本局人生落幕'}
+              </Text>
+              <Text
+                style={{
+                  marginTop: '3px',
+                  fontWeight: 500,
+                  color: '#f2fbf5',
+                  fontSize: isCard ? '12px' : '14px',
+                }}
+              >
+                {sim.deathReason}
+              </Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
 
-      {/* 上滑回看时不抢滚动条，安静停在底栏上方且不遮挡正文 */}
       {showJumpBottom && (
-        <button
-          type="button"
+        <Button
+          plain
           onClick={jumpToBottom}
-          aria-label="回到最新"
-          className={`shrink-0 w-full flex items-center justify-center gap-1.5 border-t-2 border-[#4ade80] bg-[#072213] text-[#4ade80] font-bold hover:bg-[#0b331c] active:opacity-85 ${
-            isCard ? 'py-1.5 pl-2.5 pr-[52px] text-[11px]' : 'py-2 pl-3 pr-[58px] text-[13px]'
-          }`}
+          className="jump-bottom-btn"
+          style={{
+            paddingTop: isCard ? '6px' : '8px',
+            paddingBottom: isCard ? '6px' : '8px',
+            paddingLeft: isCard ? '10px' : '12px',
+            paddingRight: isCard ? '52px' : '58px',
+            fontSize: isCard ? '11px' : '13px',
+          }}
         >
-          <ArrowDown className="w-3.5 h-3.5" />
-          <span>正在回看历史记录 · 点此回到最新</span>
-        </button>
+          <Text>▾ 正在回看历史记录 · 点此回到最新</Text>
+        </Button>
       )}
 
-      {/* 底部双播放控制栏（点击下一年 + 自动播放 + 速度档位） */}
-      <div
-        className={`shrink-0 w-full bg-black border-t-2 border-[#1d4d31] z-20 ${
-          isCard ? 'pl-2.5 pr-[52px] py-1.5' : 'pl-3 pr-[58px] py-2.5'
-        }`}
-      >
+      <View className={`footer-bar ${isCard ? 'footer-bar-card' : 'footer-bar-full'}`}>
         {sim.ended ? (
-          <button
-            type="button"
+          <Button
+            plain
             onClick={onViewSummary}
-            className={`w-full border-2 border-[#4ade80] bg-[#22c55e] text-black font-bold hover:bg-[#4ade80] active:scale-[0.98] rounded-[2px] ${
-              isCard ? 'h-9 text-[14px]' : 'h-12 text-[16px]'
-            }`}
+            className={`btn-primary btn-full-width ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
           >
-            查看毒舌战绩卡
-          </button>
+            <Text>查看毒舌战绩卡</Text>
+          </Button>
         ) : (
-          <div className={`flex items-center ${isCard ? 'gap-1.5' : 'gap-2'}`}>
-            <button
-              type="button"
+          <View className="row-center">
+            <Button
+              plain
               onClick={onNextYear}
               disabled={Boolean(sim.pendingChoice)}
-              className={`flex-1 border-2 border-[#4ade80] bg-[#22c55e] text-black font-bold hover:bg-[#4ade80] disabled:bg-black disabled:border-[#1d4d31] disabled:text-[#698273] active:scale-[0.98] rounded-[2px] whitespace-nowrap ${
-                isCard ? 'h-9 text-[14px]' : 'h-12 text-[16px]'
-              }`}
+              className={`${
+                sim.pendingChoice ? 'btn-primary-disabled' : 'btn-primary'
+              } ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
             >
-              {sim.pendingChoice ? '请先抉择' : '下一年'}
-            </button>
+              <Text>{sim.pendingChoice ? '请先抉择' : '下一年'}</Text>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              plain
               onClick={onToggleAuto}
               disabled={Boolean(sim.pendingChoice)}
-              className={`flex items-center justify-center gap-1 border-2 font-bold active:scale-[0.98] rounded-[2px] whitespace-nowrap shrink-0 disabled:opacity-45 ${
-                isCard ? 'h-9 px-2.5 text-[12px]' : 'h-12 px-3.5 text-[14px]'
-              } ${
-                autoPlay
-                  ? 'border-[#4ade80] bg-[#072213] text-[#4ade80]'
-                  : 'border-[#22c55e] bg-black text-[#f2fbf5] hover:bg-[#072213]'
-              }`}
+              className={`${
+                sim.pendingChoice
+                  ? 'btn-secondary-disabled'
+                  : autoPlay
+                  ? 'btn-secondary-active'
+                  : 'btn-secondary'
+              } ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
             >
-              {autoPlay ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 text-[#4ade80]" />}
-              <span>{autoPlay ? '暂停自动' : '自动播放'}</span>
-            </button>
+              <Text>{autoPlay ? '暂停自动' : '自动播放'}</Text>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              plain
               onClick={onCycleSpeed}
-              aria-label="切换播放速度"
-              className={`border-2 border-[#22c55e] bg-black text-[#4ade80] font-mono font-bold hover:bg-[#072213] active:scale-[0.98] rounded-[2px] shrink-0 tabular-nums ${
-                isCard ? 'h-9 w-9 text-[12px]' : 'h-12 w-12 text-[14px]'
-              }`}
+              className={`btn-secondary ${isCard ? 'btn-h-card' : 'btn-h-full'}`}
+              style={{ color: '#4ade80', fontFamily: 'monospace' }}
             >
-              {speed}x
-            </button>
-          </div>
+              <Text>{speed}x</Text>
+            </Button>
+          </View>
         )}
-      </div>
-    </div>
+      </View>
+    </View>
   );
 }
