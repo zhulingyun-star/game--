@@ -1,0 +1,6 @@
+{
+  "name": "再来一局人生",
+  "description": "原创文字类人生重开模拟器：十连抽天赋、分配二十点属性、体验百余种随机人生与关键抉择，解锁成就图鉴并支持一键导出单文件 HTML 与抖音兴趣卡规格书。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
