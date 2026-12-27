@@ -1,0 +1,25 @@
+{
+  "AppID": "tt8952ffef1727981001",
+  "CardAppID": "tte95c9fe17729f81c22",
+  "PlanName": "再来一局人生 - 核心内容投放计划",
+  "TemplateType": 5,
+  "TemplateStyleType": 6,
+  "DataFetchMode": "dynamic",
+  "CardBackgroundUrl": "https://lf-aihub.douyinpic.com/obj/developer/card_7722597410937244451_ext/fcbe85db1d5a.png",
+  "Button": "立即重开",
+  "RecommendReasonPrefix": "模拟",
+  "RecommendReasonSuffix": "再来一局",
+  "PrimaryColor": "#000000",
+  "BgMusicUrl": "https://p9-dy.byteimg.com/obj/7e910003c4819b41823b",
+  "BgmConfig": {
+    "auto_play": true,
+    "landing_behavior": "pause",
+    "bgm_ducking_volume": 0.2
+  },
+  "ContentInfoList": [
+    {
+      "PageIndex": "pages/index/index",
+      "PageURL": "https://www.iesdouyin.com/share/microapp/?token=QURDRDA1ODRGRTkyNzZqdmxweDBl&share_channel=copy"
+    }
+  ]
+}

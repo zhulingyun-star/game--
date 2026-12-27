@@ -1,0 +1,161 @@
+/* 黑客终端风 · 零廉价霓虹 · 严格 Lynx 兼容 */
+
+.widget-root {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 3.2vh 4.3vw;
+  background: #000000;
+  border: 2px solid #22c55e;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.widget-body {
+  box-sizing: border-box;
+  display: flex;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.widget-adaptive {
+  display: flex;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+}
+
+/* 终端卡片容器 */
+.terminal-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 2vh 4vw;
+}
+
+/* 顶部装饰条 */
+.terminal-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 2.5vh;
+}
+
+.terminal-dots {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot-red {
+  background: #ff5f56;
+}
+
+.dot-yellow {
+  background: #ffbd2e;
+}
+
+.dot-green {
+  background: #27c93f;
+}
+
+.terminal-title {
+  color: #698273;
+  font-size: 11px;
+  font-family: monospace;
+  margin-left: 8px;
+  letter-spacing: 0.5px;
+}
+
+/* 标题区域 */
+.title-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 2vh;
+}
+
+.main-title {
+  color: #4ade80;
+  font-size: 22px;
+  font-weight: 700;
+  font-family: monospace;
+  letter-spacing: 1px;
+  text-align: center;
+  margin-bottom: 1vh;
+}
+
+.sub-title {
+  color: #93b39f;
+  font-size: 12px;
+  font-family: monospace;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.5;
+}
+
+/* 特性标签 */
+.feature-tags {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  margin-bottom: 2.5vh;
+}
+
+.tag {
+  color: #b8d4c2;
+  font-size: 10px;
+  font-family: monospace;
+  padding: 3px 8px;
+  border: 1px solid #1d4d31;
+  border-radius: 2px;
+  background: #041209;
+}
+
+/* 底部提示 */
+.action-hint {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.hint-text {
+  color: #d5e8dc;
+  font-size: 13px;
+  font-family: monospace;
+}
+
+.blink-cursor {
+  width: 8px;
+  height: 16px;
+  background: #4ade80;
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}

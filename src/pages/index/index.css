@@ -1,0 +1,2 @@
+/* 页面级样式补丁：仅保留 Tailwind 无法表达的内容 */
+/* 静态视觉一律使用 TailwindCSS className，见 microapp.md 规范 */
